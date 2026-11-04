@@ -28,7 +28,8 @@ import {
   AlertTriangle,
   Info,
   ShieldCheck,
-  RotateCcw
+  RotateCcw,
+  Crown
 } from "lucide-react";
 import { LegalAccount } from "@/lib/mockData";
 import { AuthUser } from "@/lib/auth";
@@ -67,20 +68,24 @@ export default function SupportAgentPanel({
       .trim();
   };
 
-  // Find matching accounts strictly based on searched company National ID (or fallback UID)
+  // Find matching accounts based on company National ID, fallback UID, or user link (profileUrl)
   const matchingAccounts = useMemo(() => {
     if (!searchedId) return [];
+    const textQuery = searchedId.toLowerCase().trim();
     const rawClean = normalizeDigits(searchedId).replace(/\D/g, "");
-    if (!rawClean) {
-      // In case user typed letters (company name)
-      const textQuery = searchedId.toLowerCase().trim();
-      return accounts.filter(acc => (acc.companyName || "").toLowerCase().includes(textQuery));
-    }
 
     return accounts.filter(acc => {
       const accNat = normalizeDigits(acc.nationalId || "").replace(/\D/g, "");
       const accUid = normalizeDigits(acc.id || "").replace(/\D/g, "");
-      return accNat === rawClean || accNat.includes(rawClean) || accUid === rawClean;
+      const accLink = (acc.profileUrl || "").toLowerCase();
+      const accCompany = (acc.companyName || "").toLowerCase();
+
+      const matchesLink = accLink.includes(textQuery) || textQuery.includes(accLink);
+      const matchesCompany = accCompany.includes(textQuery);
+      const matchesNat = rawClean ? (accNat === rawClean || accNat.includes(rawClean)) : false;
+      const matchesUid = rawClean ? accUid === rawClean : false;
+
+      return matchesLink || matchesCompany || matchesNat || matchesUid;
     });
   }, [accounts, searchedId]);
 
@@ -208,7 +213,7 @@ export default function SupportAgentPanel({
               <Search className="w-5 h-5 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="شناسه ملی ۱۱ رقمی شرکت را وارد کنید (مثال: ۱۰۱۰۳۴۵۶۷۸۹)..."
+                placeholder="شناسه ملی ۱۱ رقمی شرکت یا لینک کاربر را وارد کنید (مثال: ۱۰۱۰۳۴۵۶۷۸۹ یا لینک والکس)..."
                 value={nationalIdInput}
                 onChange={e => setNationalIdInput(e.target.value)}
                 onKeyDown={e => e.key === "Enter" && handleSearch()}
@@ -353,6 +358,16 @@ export default function SupportAgentPanel({
                     <h3 className="text-xl font-black text-slate-900 dark:text-white">
                       {matchedAccount.companyName}
                     </h3>
+                    {matchedAccount.subscriptionType === "vip" ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-black flex items-center gap-1 shadow-2xs">
+                        <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                        <span>ویژه VIP</span>
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        عادی استاندارد
+                      </span>
+                    )}
                     {matchedAccount.companyType && (
                       <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
                         {matchedAccount.companyType}
@@ -558,10 +573,20 @@ export default function SupportAgentPanel({
                   <Eye className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                       مشاهده وضعیت پرونده: {detailModalAccount.companyName}
                     </h2>
+                    {detailModalAccount.subscriptionType === "vip" ? (
+                      <span className="text-[11px] px-2.5 py-0.5 rounded-full font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 flex items-center gap-1">
+                        <Crown className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                        <span>ویژه VIP</span>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                        عادی استاندارد
+                      </span>
+                    )}
                     <span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
                       دسترسی کارشناس معمولی (فقط خواندنی)
                     </span>

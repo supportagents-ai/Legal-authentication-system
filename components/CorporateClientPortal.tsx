@@ -12,7 +12,8 @@ import {
   ArrowRight,
   ShieldCheck,
   CreditCard,
-  Users
+  Users,
+  Crown
 } from "lucide-react";
 import { LegalAccount } from "@/lib/mockData";
 
@@ -139,9 +140,21 @@ export default function CorporateClientPortal({
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-xs text-slate-400">اطلاعات پرونده حقوقی</span>
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-                  {selectedAccount.companyName}
-                </h2>
+                <div className="flex items-center gap-2 mt-1 flex-wrap">
+                  <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                    {selectedAccount.companyName}
+                  </h2>
+                  {selectedAccount.subscriptionType === "vip" ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-black flex items-center gap-1 shadow-2xs">
+                      <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                      <span>اشتراک ویژه VIP</span>
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      اشتراک عادی استاندارد
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
                   <span>شناسه والکس: <strong className="font-mono text-slate-700 dark:text-slate-300">{selectedAccount.id}</strong></span>
                   <span>|</span>

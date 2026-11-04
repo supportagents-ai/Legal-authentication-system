@@ -27,7 +27,8 @@ import {
   FileText,
   KeyRound,
   LogOut,
-  User
+  User,
+  Crown
 } from "lucide-react";
 import { LegalAccount, StatusPhase } from "@/lib/mockData";
 import { isShamsiDateInPeriod, getTodayShamsiString } from "@/lib/utils";
@@ -119,7 +120,7 @@ export default function LegalSpecialistPanel({
   // Export to Excel-compatible CSV
   const handleExportCSV = () => {
     const headers = [
-      "تاریخ ثبت پرونده",
+      "تاریخ ثبت نام در والکس",
       "شناسه کاربری (UID)",
       "نام شرکت",
       "شناسه ملی",
@@ -190,7 +191,8 @@ export default function LegalSpecialistPanel({
         (acc.lastStatus || "").toLowerCase().includes(q) ||
         (acc.signers || "").toLowerCase().includes(q) ||
         (acc.prowal || "").toLowerCase().includes(q) ||
-        (acc.registrationNumber || "").toLowerCase().includes(q);
+        (acc.registrationNumber || "").toLowerCase().includes(q) ||
+        (acc.profileUrl || "").toLowerCase().includes(q);
 
       const matchesExpert = filterExpert === "" || acc.expert === filterExpert;
       const matchesPhase = filterPhase === "all" || acc.phase === filterPhase;
@@ -295,15 +297,8 @@ export default function LegalSpecialistPanel({
         {/* Unified Legal Registration Card */}
         <div className="md:col-span-2 bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-800 text-white rounded-2xl p-6 shadow-lg shadow-indigo-500/10 flex flex-col sm:flex-row items-center justify-between gap-5 relative overflow-hidden group">
           <div className="absolute top-0 right-0 -mr-10 -mt-10 w-40 h-40 bg-white/10 rounded-full blur-2xl group-hover:scale-125 transition-transform" />
-          <div className="space-y-2 relative z-10 text-center sm:text-right">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold backdrop-blur-xs">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>فرم جامع احراز هویت حقوقی والکس</span>
-            </div>
+          <div className="relative z-10 text-center sm:text-right">
             <h3 className="text-xl font-black">ثبت و مدیریت پرونده‌های حقوقی</h3>
-            <p className="text-blue-100 text-xs sm:text-sm max-w-xl leading-relaxed">
-              تعریف شرکت جدید، ثبت مشخصات ثبتی، استعلام روزنامه رسمی، صاحبان امضا، شبای حقوقی و تعیین وضعیت احراز هویت در یک فرم یکپارچه.
-            </p>
           </div>
 
           <div className="relative z-10 w-full sm:w-auto shrink-0">
@@ -312,7 +307,7 @@ export default function LegalSpecialistPanel({
               className="w-full sm:w-auto py-3 px-5 bg-white text-blue-900 hover:bg-blue-50 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4 text-blue-700" />
-              <span>+ ثبت پرونده حقوقی جدید</span>
+              <span>ثبت و ویرایش پرونده حقوقی</span>
             </button>
           </div>
         </div>
@@ -334,9 +329,6 @@ export default function LegalSpecialistPanel({
               </span>
               <span className="text-xs text-slate-500">پرونده با فرم تکمیل‌نشده</span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              پرونده‌هایی که نیازمند استعلام روزنامه رسمی، دریافت اساسنامه یا تکمیل شماره شبا می‌باشند.
-            </p>
           </div>
 
           <div className="pt-3">
@@ -358,21 +350,13 @@ export default function LegalSpecialistPanel({
       </div>
 
       {/* KPI Stats Ribbon */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
           <div>
             <p className="text-xs text-slate-400 font-medium">کل پرونده‌های ثبت شده</p>
             <p className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">{stats.total}</p>
           </div>
           <Building2 className="w-7 h-7 text-blue-500/40" />
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-400 font-medium">اطلاعات اولیه / پیش‌نویس</p>
-            <p className="text-xl font-extrabold text-slate-700 dark:text-slate-300 mt-0.5">{stats.initialCount}</p>
-          </div>
-          <AlertTriangle className="w-7 h-7 text-amber-500/40" />
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
@@ -399,7 +383,7 @@ export default function LegalSpecialistPanel({
           <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4.5 h-4.5" />
           <input
             type="text"
-            placeholder="جستجو در شناسه کاربری، شرکت، شناسه ملی، نماینده یا کارشناس..."
+            placeholder="جستجو در شناسه کاربری، شرکت، شناسه ملی، لینک کاربر، نماینده یا کارشناس..."
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full pr-10 pl-4 h-11 bg-slate-50 dark:bg-slate-850 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 focus:bg-white dark:focus:bg-slate-900 text-slate-850 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-800 focus:border-blue-500 rounded-xl text-sm focus:outline-none"
@@ -489,19 +473,17 @@ export default function LegalSpecialistPanel({
           <table className="w-full text-right border-collapse text-slate-800 dark:text-slate-200">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-850 text-slate-500 dark:text-slate-400 text-xs font-bold border-b border-slate-200 dark:border-slate-800">
-                <th className="px-5 py-3.5">شرکت و شناسه ملی</th>
-                <th className="px-4 py-3.5">درصد تکمیل فرم حقوقی</th>
-                <th className="px-4 py-3.5">اقدام: تکمیل / ویرایش فرم</th>
+                <th className="px-5 py-3.5">نام شرکت</th>
                 <th className="px-4 py-3.5">آخرین وضعیت و علت رد</th>
                 <th className="px-4 py-3.5">کارشناس مسئول</th>
-                <th className="px-4 py-3.5">تاریخ ثبت پرونده</th>
+                <th className="px-4 py-3.5">تاریخ ثبت نام در والکس</th>
                 <th className="px-4 py-3.5 text-left">عملیات</th>
               </tr>
             </thead>
             <tbody>
               {filteredAccounts.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
+                  <td colSpan={5} className="px-5 py-12 text-center text-slate-400">
                     <p className="text-sm font-semibold">پرونده‌ای با فیلترهای مشخص‌شده یافت نشد.</p>
                     <button
                       onClick={handleOpenCreateAccount}
@@ -544,74 +526,21 @@ export default function LegalSpecialistPanel({
                         <td className="px-5 py-3.5">
                           <div className="space-y-1">
                             <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
-                              <span>{acc.companyName || "تکمیل نام شرکت"}</span>
-                              {acc.companyType && (
-                                <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-600 dark:text-slate-300">
-                                  {acc.companyType}
-                                </span>
-                              )}
+                              <span>{acc.companyName || "نام شرکت"}</span>
                               {acc.prowal && (
                                 <span className="text-[10px] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-mono px-1.5 py-0.5 rounded font-bold">
                                   پرووال: {acc.prowal}
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-500 flex items-center gap-1.5 flex-wrap">
-                              <span>نماینده: {acc.adminName || "ثبت نشده"}</span>
-                              <span className="text-slate-300">|</span>
-                              <span className="font-mono text-[11px] text-slate-400">شناسه: {acc.id}</span>
-                              {acc.nationalId && (
-                                <>
-                                  <span className="text-slate-300">|</span>
-                                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                                    شناسه ملی: {acc.nationalId}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Form Completion Progress Bar */}
-                        <td className="px-4 py-3.5">
-                          <div className="space-y-1 w-32">
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="text-slate-500 font-medium">پیشرفت فرم:</span>
-                              <span className="font-bold font-mono">{completion}%</span>
-                            </div>
-                            <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                              <div
-                                className={`h-full ${
-                                  completion >= 80 ? "bg-emerald-500" : completion >= 40 ? "bg-purple-500" : "bg-blue-500"
-                                }`}
-                                style={{ width: `${completion}%` }}
-                              />
-                            </div>
-                            {acc.gazetteVerified && (
-                              <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-medium">
-                                <ShieldCheck className="w-3 h-3" />
-                                <span>روزنامه رسمی تایید شد</span>
-                              </span>
-                            )}
-                            {(acc.changesGazetteFile || acc.introLetterFile) && (
-                              <span className="inline-flex items-center gap-1 text-[10px] text-blue-600 dark:text-blue-400 font-medium">
-                                <FileText className="w-3 h-3" />
-                                <span>مدارک کاربر پیوست شد</span>
-                              </span>
+                            {acc.nationalId && (
+                              <div className="text-xs text-slate-500 flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                                  شناسه ملی: {acc.nationalId}
+                                </span>
+                              </div>
                             )}
                           </div>
-                        </td>
-
-                        {/* Direct Action: Complete Legal Form */}
-                        <td className="px-4 py-3.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditAccount(acc)}
-                            className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-600 text-blue-700 dark:text-blue-300 hover:text-white border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                            <span>تکمیل فرم حقوقی</span>
-                          </button>
                         </td>
 
                         {/* Last Status & Rejection Reason */}

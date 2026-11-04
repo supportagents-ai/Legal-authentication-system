@@ -28,7 +28,8 @@ import {
   FileText,
   Activity,
   ArrowUpRight,
-  Info
+  Info,
+  Crown
 } from "lucide-react";
 import { LegalAccount, StatusPhase } from "@/lib/mockData";
 import { isShamsiDateInPeriod, getTodayShamsiString } from "@/lib/utils";
@@ -115,7 +116,8 @@ export default function ManagementPanel({
         (acc.nationalId || "").toLowerCase().includes(q) ||
         acc.expert.toLowerCase().includes(q) ||
         acc.lastStatus.toLowerCase().includes(q) ||
-        (acc.adminName || "").toLowerCase().includes(q);
+        (acc.adminName || "").toLowerCase().includes(q) ||
+        (acc.profileUrl || "").toLowerCase().includes(q);
 
       const matchesExpert = selectedExpert === "all" || acc.expert === selectedExpert;
       const matchesPhase = selectedPhase === "all" || acc.phase === selectedPhase;
@@ -285,7 +287,7 @@ export default function ManagementPanel({
   // Export Management Report to Excel CSV (UTF-8 BOM)
   const handleExportManagementReport = () => {
     const headers = [
-      "تاریخ ثبت پرونده",
+      "تاریخ ثبت نام در والکس",
       "نام شرکت",
       "شناسه ملی",
       "کد کاربری (UID)",
@@ -1224,7 +1226,19 @@ export default function ManagementPanel({
                 filteredAccounts.slice(0, 50).map(acc => (
                   <tr key={acc.id} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 transition-colors">
                     <td className="p-4">
-                      <div className="font-bold text-slate-900 dark:text-white">{acc.companyName}</div>
+                      <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                        <span>{acc.companyName}</span>
+                        {acc.subscriptionType === "vip" ? (
+                          <span className="text-[10px] bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded font-black flex items-center gap-1 shadow-2xs">
+                            <Crown className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                            <span>ویژه VIP</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-1.5 py-0.5 rounded font-medium">
+                            عادی
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
                         <span className="font-mono">UID: {acc.id}</span>
                         {acc.nationalId && (

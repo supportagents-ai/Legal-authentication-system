@@ -19,7 +19,7 @@ export interface SignatoryMember {
 
 export interface LegalAccount {
   id: string; // شناسه یکتا یا کد کاربر از URL
-  date: string; // تاریخ ثبت پرونده
+  date: string; // تاریخ ثبت نام در والکس
   expert: string; // کارشناس پرونده
   lastStatus: string; // آخرین وضعیت
   phase: StatusPhase; // فاز رنگی محصول (سفید: اطلاعات اولیه، آبی: نزدیک تایید، سبز: تایید نهایی)
@@ -49,6 +49,7 @@ export interface LegalAccount {
   economicCode?: string; // کد اقتصادی
   newspaperNumber?: string; // شماره و تاریخ آخرین روزنامه رسمی
   gazetteVerified?: boolean; // استعلام روزنامه رسمی تایید شده
+  subscriptionType?: 'vip' | 'standard'; // نوع اشتراک حقوقی: ویژه VIP یا عادی استاندارد
   formCompletionPercentage?: number; // درصد تکمیل فرم حقوقی
   // مدارک بارگذاری شده توسط کاربر (آگهی آخرین تغییرات و معرفی‌نامه)
   changesGazetteFile?: UploadedDocument | null;
@@ -210,6 +211,7 @@ export function parseWallexCsv(): LegalAccount[] {
       signers,
       rejectionReason,
       prowal,
+      subscriptionType: (accounts.length % 3 === 0) ? "vip" : "standard",
       expertSignatureEmailSentDate,
       userSignedEmailReceivedDate,
       wallexSignedContractSentDate,

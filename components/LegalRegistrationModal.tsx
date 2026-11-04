@@ -26,10 +26,12 @@ import {
   Trash2,
   File,
   UserPlus,
-  Plus
+  Plus,
+  Crown
 } from "lucide-react";
 import { LegalAccount, CallLog, StatusPhase, UploadedDocument, SignatoryMember } from "@/lib/mockData";
 import { getTodayShamsiString } from "@/lib/utils";
+import ShamsiDatePicker from "./ShamsiDatePicker";
 
 const SIGNATORY_ROLES = [
   "مدیرعامل",
@@ -106,14 +108,12 @@ const COMPANY_TYPES = [
 ];
 
 const STATUS_PRESETS = [
-  "در انتظار تکمیل فرم توسط کارشناس",
-  "در انتظار تکمیل توسط کاربر",
-  "ارسال ایمیل برای کاربر",
-  "ارسال قرارداد نهایی برای کاربر",
-  "سطح۲-ارسال برای خانم اسدی",
   "در پرروال ثبت شد",
-  "تایید نهایی",
-  "نقص مدارک ثبتی / استعلام روزنامه"
+  "ارسال ایمیل برای کاربر",
+  "سطح2-ارسال برای خانم اسدی",
+  "ارسال قرارداد نهایی برای کاربر",
+  "در انتظار تکمیل توسط کاربر",
+  "سطح2-نیاز به ارسال مجدد قرارداد با وضوح بالا"
 ];
 
 const CALL_OUTCOMES = [
@@ -121,8 +121,7 @@ const CALL_OUTCOMES = [
   "درخواست تماس مجدد در زمانی دیگر",
   "انصراف از فعالیت در حوزه ارزدیجیتال",
   "تماس بی‌پاسخ",
-  "خاموش / عدم دسترسی",
-  "کاربر از طریق تماس ورودی/ چت راهنمایی شد"
+  "خاموش / عدم دسترسی"
 ];
 
 const CALL_STATUSES = [
@@ -145,6 +144,7 @@ export default function LegalRegistrationModal({
   // Form Fields - Basic
   const [id, setId] = useState("");
   const [companyName, setCompanyName] = useState("");
+  const [subscriptionType, setSubscriptionType] = useState<'vip' | 'standard'>("standard");
   const [companyType, setCompanyType] = useState(COMPANY_TYPES[0]);
   const [nationalId, setNationalId] = useState("");
   const [registrationNumber, setRegistrationNumber] = useState("");
@@ -192,6 +192,8 @@ export default function LegalRegistrationModal({
   const [accountNumber, setAccountNumber] = useState("");
   const [bankName, setBankName] = useState("بانک ملی ایران");
   const [wallexSignedSent, setWallexSignedSent] = useState("");
+  const [userSignedReceived, setUserSignedReceived] = useState("");
+  const [wallexContractSent, setWallexContractSent] = useState("");
 
   // Call Logs
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
@@ -212,6 +214,7 @@ export default function LegalRegistrationModal({
     if (initialAccount) {
       setId(initialAccount.id || "");
       setCompanyName(initialAccount.companyName || "");
+      setSubscriptionType(initialAccount.subscriptionType || "standard");
       setCompanyType(initialAccount.companyType || COMPANY_TYPES[0]);
       setNationalId(initialAccount.nationalId || "");
       setRegistrationNumber(initialAccount.registrationNumber || "");
@@ -245,7 +248,9 @@ export default function LegalRegistrationModal({
       setIban(initialAccount.iban || "");
       setAccountNumber(initialAccount.accountNumber || "");
       setBankName(initialAccount.bankName || "بانک ملی ایران");
-      setWallexSignedSent(initialAccount.wallexSignedContractSentDate || "");
+      setWallexSignedSent(initialAccount.expertSignatureEmailSentDate || "");
+      setUserSignedReceived(initialAccount.userSignedEmailReceivedDate || "");
+      setWallexContractSent(initialAccount.wallexSignedContractSentDate || "");
       setCallLogs(initialAccount.callLogs ? [...initialAccount.callLogs] : []);
       setChangesGazetteFile(initialAccount.changesGazetteFile || null);
       setIntroLetterFile(initialAccount.introLetterFile || null);
@@ -254,6 +259,7 @@ export default function LegalRegistrationModal({
       const randomUid = Math.floor(100000000 + Math.random() * 900000000).toString();
       setId(randomUid);
       setCompanyName("");
+      setSubscriptionType("standard");
       setCompanyType(COMPANY_TYPES[0]);
       setNationalId("");
       setRegistrationNumber("");
@@ -282,6 +288,8 @@ export default function LegalRegistrationModal({
       setAccountNumber("");
       setBankName("بانک ملی ایران");
       setWallexSignedSent("");
+      setUserSignedReceived("");
+      setWallexContractSent("");
       setCallLogs([]);
       setChangesGazetteFile(null);
       setIntroLetterFile(null);
@@ -325,15 +333,12 @@ export default function LegalRegistrationModal({
   // Calculate completion percentage
   const calculateCompletion = () => {
     let score = 0;
-    if (companyName.trim()) score += 15;
-    if (nationalId.trim().length === 11) score += 15;
-    if (registrationNumber.trim()) score += 10;
-    if (adminName.trim()) score += 15;
-    if (changesGazetteFile || signers.trim() || signatories.length > 0) score += 15;
-    if (introLetterFile) score += 10;
+    if (companyName.trim()) score += 20;
+    if (adminName.trim()) score += 20;
+    if (changesGazetteFile || signers.trim() || signatories.length > 0) score += 25;
+    if (introLetterFile) score += 15;
     if (signersRules.trim()) score += 10;
-    if (newspaperNumber.trim()) score += 10;
-    if (iban.trim().length >= 24) score += 15;
+    if (newspaperNumber.trim() || wallexSignedSent.trim() || wallexContractSent.trim()) score += 10;
     return Math.min(score, 100);
   };
 
@@ -388,6 +393,10 @@ export default function LegalRegistrationModal({
     setNewCallInterval("");
   };
 
+  const handleRemoveCallLog = (indexToRemove: number) => {
+    setCallLogs(prev => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setValidationError("");
@@ -400,7 +409,6 @@ export default function LegalRegistrationModal({
 
     if (nationalId.trim() && nationalId.trim().length !== 11) {
       setValidationError("شناسه ملی شخص حقوقی باید ۱۱ رقم باشد.");
-      setActiveTab(1);
       return;
     }
 
@@ -411,6 +419,7 @@ export default function LegalRegistrationModal({
     const account: LegalAccount = {
       id: id || Math.floor(100000000 + Math.random() * 900000000).toString(),
       companyName: companyName.trim(),
+      subscriptionType,
       adminName: adminName.trim(),
       signers: formattedSigners,
       signatories,
@@ -438,8 +447,9 @@ export default function LegalRegistrationModal({
       gazetteVerified,
       hasStatute,
       hasEstablishmentAd,
-      hasBoardChanges,
-      wallexSignedContractSentDate: wallexSignedSent.trim(),
+      expertSignatureEmailSentDate: wallexSignedSent.trim(),
+      userSignedEmailReceivedDate: userSignedReceived.trim(),
+      wallexSignedContractSentDate: wallexContractSent.trim(),
       formCompletionPercentage: completion,
       changesGazetteFile,
       introLetterFile
@@ -455,10 +465,9 @@ export default function LegalRegistrationModal({
 
   const tabs = [
     { id: 1, label: "مشخصات ثبتی و شرکتی", icon: Building2 },
-    { id: 2, label: "وضعیت پرونده و ارزیابی", icon: ShieldCheck },
-    { id: 3, label: "صاحبان امضا و نماینده", icon: Users },
-    { id: 4, label: "روزنامه رسمی و امور مالی", icon: FileCheck2 },
-    { id: 5, label: "تاریخچه مکالمات و پیگیری", icon: PhoneCall },
+    { id: 2, label: "مشخصات صاحبین امضا", icon: Users },
+    { id: 3, label: "وضعیت پرونده", icon: ShieldCheck },
+    { id: 4, label: "تاریخچه مکالمات و پیگیری", icon: PhoneCall },
   ];
 
   return (
@@ -562,6 +571,46 @@ export default function LegalRegistrationModal({
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <ShamsiDatePicker
+                    label="تاریخ ثبت نام در والکس"
+                    value={date}
+                    onChange={setDate}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
+                    <span>لینک ادمین حقوقی یا ID کاربر</span>
+                    {(profileUrl || id) && (
+                      <a
+                        href={profileUrl || `https://wallex.ir/admin/users/${id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 font-normal"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>باز کردن لینک ادمین</span>
+                      </a>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="مثال: https://wallex.ir/admin/users/12345 یا 12345"
+                    value={profileUrl || (id ? `https://wallex.ir/admin/users/${id}` : "")}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setProfileUrl(val);
+                      const match = val.match(/\d+/);
+                      if (match) {
+                        setId(match[0]);
+                      }
+                    }}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 font-mono text-left"
+                    dir="ltr"
+                  />
+                </div>
+
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     نام شرکت *
@@ -575,246 +624,85 @@ export default function LegalRegistrationModal({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    شناسه ملی ۱۱ رقمی *
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={11}
-                    placeholder="مثال: 14008923451"
-                    value={nationalId}
-                    onChange={e => setNationalId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    نوع شرکت
-                  </label>
-                  <select
-                    value={companyType}
-                    onChange={e => setCompanyType(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 cursor-pointer"
-                  >
-                    {COMPANY_TYPES.map(t => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    شماره ثبت
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="مثال: 543210"
-                    value={registrationNumber}
-                    onChange={e => setRegistrationNumber(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    کد اقتصادی ۱۲ رقمی
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="مثال: 411589234123"
-                    value={economicCode}
-                    onChange={e => setEconomicCode(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    تاریخ ثبت
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="مثال: 1400/05/12"
-                    value={registrationDate}
-                    onChange={e => {
-                      setRegistrationDate(e.target.value);
-                      setCompanyPhone(e.target.value);
-                    }}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    کدپستی ۱۰ رقمی
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={10}
-                    placeholder="مثال: 1987654321"
-                    value={postalCode}
-                    onChange={e => setPostalCode(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
+                {/* بخش نوع اشتراک حقوقی */}
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    نشانی رسمی و ثبتی شرکت
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                    نوع اشتراک حقوقی
                   </label>
-                  <textarea
-                    rows={2}
-                    placeholder="استان، شهر، خیابان، پلاک، طبقه و واحد ثبتی"
-                    value={companyAddress}
-                    onChange={e => setCompanyAddress(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 resize-none"
-                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setSubscriptionType("vip")}
+                      className={`p-3 sm:p-3.5 rounded-2xl border-2 flex items-center justify-between transition-all cursor-pointer ${
+                        subscriptionType === "vip"
+                          ? "bg-amber-500/10 dark:bg-amber-950/40 border-amber-500 text-amber-950 dark:text-amber-200 shadow-sm shadow-amber-500/10 ring-2 ring-amber-500/20"
+                          : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                          subscriptionType === "vip" 
+                            ? "bg-amber-500 text-white shadow-xs shadow-amber-500/30" 
+                            : "bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400"
+                        }`}>
+                          <Crown className="w-5 h-5" />
+                        </div>
+                        <div className="text-right">
+                          <span className="text-xs font-black block">ویژه VIP</span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400">حساب شرکتی با سقف واریز/برداشت ویژه و پشتیبانی اختصاصی</span>
+                        </div>
+                      </div>
+                      <div className={`w-5 h-5 rounded-full flex items-center justify-center border transition-all ${
+                        subscriptionType === "vip" 
+                          ? "border-amber-500 bg-amber-500 text-white" 
+                          : "border-slate-300 dark:border-slate-600"
+                      }`}>
+                        {subscriptionType === "vip" && <Check className="w-3 h-3" />}
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSubscriptionType("standard")}
+                      className={`p-3 sm:p-3.5 rounded-2xl border-2 flex items-center justify-between transition-all cursor-pointer ${
+                        subscriptionType === "standard"
+                          ? "bg-blue-500/10 dark:bg-blue-950/40 border-blue-500 text-blue-950 dark:text-blue-200 shadow-sm shadow-blue-500/10 ring-2 ring-blue-500/20"
+                          : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                          subscriptionType === "standard" 
+                            ? "bg-blue-600 text-white shadow-xs shadow-blue-500/30" 
+                            : "bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400"
+                        }`}>
+                          <ShieldCheck className="w-4.5 h-4.5" />
+                        </div>
+                        <div className="text-right">
+                          <span className="text-xs font-black block">عادی استاندارد</span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400">حساب شرکتی عمومی والکس طبق ضوابط استاندارد</span>
+                        </div>
+                      </div>
+                      <div className={`w-5 h-5 rounded-full flex items-center justify-center border transition-all ${
+                        subscriptionType === "standard" 
+                          ? "border-blue-500 bg-blue-500 text-white" 
+                          : "border-slate-300 dark:border-slate-600"
+                      }`}>
+                        {subscriptionType === "standard" && <Check className="w-3 h-3" />}
+                      </div>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* TAB 2: Status & Legal Evaluation */}
+          {/* TAB 2: Signers & Admin */}
           {activeTab === 2 && (
             <div className="space-y-4">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-blue-600" />
-                <span>وضعیت پرونده، یادداشت کارشناس و تعیین سطح احراز هویت</span>
-              </h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    فاز فرآیند احراز هویت
-                  </label>
-                  <select
-                    value={phase}
-                    onChange={e => setPhase(e.target.value as StatusPhase)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 cursor-pointer font-bold"
-                  >
-                    <option value="initial">در انتظار بررسی اولیه</option>
-                    <option value="processing">در حال پیگیری و تکمیل مدارک</option>
-                    <option value="approved">تایید نهایی و تایید شده</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    عنوان وضعیت جاری پرونده
-                  </label>
-                  <div className="space-y-1.5">
-                    <select
-                      value={STATUS_PRESETS.includes(lastStatus) ? lastStatus : "سایر"}
-                      onChange={e => {
-                        if (e.target.value !== "سایر") setLastStatus(e.target.value);
-                      }}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 cursor-pointer"
-                    >
-                      {STATUS_PRESETS.map(s => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                      <option value="سایر">سایر (تایپ دستی عنوان وضعیت)</option>
-                    </select>
-
-                    <input
-                      type="text"
-                      placeholder="عنوان وضعیت را تایپ یا ویرایش نمایید"
-                      value={lastStatus}
-                      onChange={e => setLastStatus(e.target.value)}
-                      className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    کارشناس حقوقی مسئول پرونده
-                  </label>
-                  <select
-                    value={expert}
-                    onChange={e => setExpert(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 cursor-pointer"
-                  >
-                    {experts.map(exp => (
-                      <option key={exp} value={exp}>{exp}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    کد پرووال (شناسه بیزاجی / تیکت والکس)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="مثال: 60234"
-                    value={prowal}
-                    onChange={e => setProwal(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    تاریخ ثبت پرونده
-                  </label>
-                  <input
-                    type="text"
-                    value={date}
-                    onChange={e => setDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    لینک مستقیم پرونده در پنل ادمین والکس
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="https://wallex.ir/admin/users/..."
-                    value={profileUrl}
-                    onChange={e => setProfileUrl(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      <span>علت عدم تایید یا یادداشت نقص مدارک (مشاهده برای کارشناس پشتیبانی و کاربر)</span>
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-normal">این متن به عنوان راهنما به کارشناسان پاسخگو نمایش داده می‌شود</span>
-                  </label>
-                  <textarea
-                    rows={3}
-                    placeholder="مثال: آخرین روزنامه رسمی بارگذاری نشده است / گواهی امضای مدیرعامل منقضی شده است / شماره شبا به نام شخص حقیقی بوده و شبای حقوقی شرکت نیاز است."
-                    value={rejectionReason}
-                    onChange={e => setRejectionReason(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800 rounded-xl text-sm focus:outline-none focus:border-amber-500 text-slate-900 dark:text-slate-100 resize-none"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 3: Signers & Admin */}
-          {activeTab === 3 && (
-            <div className="space-y-4">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Users className="w-4 h-4 text-blue-600" />
-                <span>صاحبان امضای مجاز، مدیران و نماینده رابط والکس</span>
+                <span>مشخصات صاحبین امضا</span>
               </h3>
 
               <div className="space-y-4">
@@ -843,9 +731,6 @@ export default function LegalRegistrationModal({
                         <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                           صاحبان امضا به همراه کدملی و سمت
                         </h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          امکان ثبت چند شخص دارای حق امضا با مشخصات کامل (نام، کد ملی و سمت)
-                        </p>
                       </div>
                     </div>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 self-start sm:self-auto font-mono">
@@ -854,7 +739,7 @@ export default function LegalRegistrationModal({
                   </div>
 
                   {/* لیست اشخاص ثبت شده */}
-                  {signatories.length > 0 ? (
+                  {signatories.length > 0 && (
                     <div className="space-y-2">
                       <div className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
                         لیست صاحبان امضای مجاز:
@@ -901,10 +786,6 @@ export default function LegalRegistrationModal({
                           </div>
                         ))}
                       </div>
-                    </div>
-                  ) : (
-                    <div className="p-3.5 bg-white/70 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-700/70 rounded-xl text-center text-xs text-slate-500">
-                      هنوز مشخصات صاحب امضایی ثبت نشده است. از فرم زیر برای اضافه کردن مشخصات افراد دارای حق امضا استفاده کنید.
                     </div>
                   )}
 
@@ -1004,159 +885,7 @@ export default function LegalRegistrationModal({
                   </div>
                 </div>
 
-                {/* مدارک بارگذاری شده توسط کاربر */}
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-slate-200/80 dark:border-slate-700/80 pb-2.5">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                      <span>مدارک بارگذاری شده توسط کاربر:</span>
-                    </span>
-                    <span className="text-[11px] text-slate-500 font-normal">
-                      فرمت‌های مجاز: فایل PDF و یا تصویر (JPEG / PNG) تا سقف ۱۵ مگابایت
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* مدرک ۱: آگهی آخرین تغییرات ثبتی شرکت */}
-                    <div className="p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-xl space-y-2.5 flex flex-col justify-between shadow-xs">
-                      <div>
-                        <label className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug block">
-                          آگهی آخرین تغییرات ثبتی شرکت که مشخصات آخرین صاحبین امضای مجاز شرکت در آن قید شده است
-                        </label>
-                      </div>
-
-                      {changesGazetteFile ? (
-                        <div className="p-3 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-xl space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                              <span>بارگذاری موفق</span>
-                            </span>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">
-                              {changesGazetteFile.type?.includes("pdf") ? "PDF" : "JPEG / تصویر"}
-                            </span>
-                          </div>
-
-                          <div className="text-[11px] text-slate-700 dark:text-slate-200 font-mono truncate bg-white/70 dark:bg-slate-900/60 p-1.5 rounded-lg border border-emerald-100 dark:border-emerald-900/40" dir="ltr">
-                            {changesGazetteFile.name}
-                          </div>
-
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-emerald-100 dark:border-emerald-900/40">
-                            <span>حجم: {changesGazetteFile.size}</span>
-                            <span>تاریخ: {changesGazetteFile.uploadDate}</span>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => setPreviewDoc(changesGazetteFile)}
-                              className="flex-1 py-1.5 px-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>مشاهده مدرک</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setChangesGazetteFile(null)}
-                              className="py-1.5 px-2.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                              title="حذف مدرک"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>حذف</span>
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl p-3.5 text-center space-y-2.5 transition-colors bg-slate-50/50 dark:bg-slate-800/30">
-                          <FileUp className="w-7 h-7 text-blue-500/80 dark:text-blue-400/80 mx-auto" />
-                          <div className="text-[11px] text-slate-500 leading-relaxed">
-                            امکان بارگذاری مدرک به صورت <span className="font-bold text-slate-700 dark:text-slate-300">PDF</span> و یا تصویر <span className="font-bold text-slate-700 dark:text-slate-300">JPEG</span>
-                          </div>
-                          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-xs font-bold cursor-pointer transition-all shadow-xs">
-                            <Upload className="w-3.5 h-3.5" />
-                            <span>بارگذاری فایل آخرین تغییرات</span>
-                            <input
-                              type="file"
-                              accept=".pdf,.jpeg,.jpg,.png,application/pdf,image/jpeg,image/png"
-                              className="hidden"
-                              onChange={e => handleFileUpload(e, setChangesGazetteFile)}
-                            />
-                          </label>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* مدرک ۲: معرفی‌نامه */}
-                    <div className="p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-xl space-y-2.5 flex flex-col justify-between shadow-xs">
-                      <div>
-                        <label className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug block">
-                          معرفی‌نامه
-                        </label>
-                      </div>
-
-                      {introLetterFile ? (
-                        <div className="p-3 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-xl space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                              <span>بارگذاری موفق</span>
-                            </span>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">
-                              {introLetterFile.type?.includes("pdf") ? "PDF" : "JPEG / تصویر"}
-                            </span>
-                          </div>
-
-                          <div className="text-[11px] text-slate-700 dark:text-slate-200 font-mono truncate bg-white/70 dark:bg-slate-900/60 p-1.5 rounded-lg border border-emerald-100 dark:border-emerald-900/40" dir="ltr">
-                            {introLetterFile.name}
-                          </div>
-
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-emerald-100 dark:border-emerald-900/40">
-                            <span>حجم: {introLetterFile.size}</span>
-                            <span>تاریخ: {introLetterFile.uploadDate}</span>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => setPreviewDoc(introLetterFile)}
-                              className="flex-1 py-1.5 px-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>مشاهده مدرک</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setIntroLetterFile(null)}
-                              className="py-1.5 px-2.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                              title="حذف مدرک"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>حذف</span>
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl p-3.5 text-center space-y-2.5 transition-colors bg-slate-50/50 dark:bg-slate-800/30">
-                          <FileUp className="w-7 h-7 text-blue-500/80 dark:text-blue-400/80 mx-auto" />
-                          <div className="text-[11px] text-slate-500 leading-relaxed">
-                            امکان بارگذاری مدرک به صورت <span className="font-bold text-slate-700 dark:text-slate-300">PDF</span> و یا تصویر <span className="font-bold text-slate-700 dark:text-slate-300">JPEG</span>
-                          </div>
-                          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-xs font-bold cursor-pointer transition-all shadow-xs">
-                            <Upload className="w-3.5 h-3.5" />
-                            <span>بارگذاری فایل معرفی‌نامه</span>
-                            <input
-                              type="file"
-                              accept=".pdf,.jpeg,.jpg,.png,application/pdf,image/jpeg,image/png"
-                              className="hidden"
-                              onChange={e => handleFileUpload(e, setIntroLetterFile)}
-                            />
-                          </label>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
+                {/* نحوه حق امضای تعهدآور شرکت */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     نحوه حق امضای تعهدآور شرکت
@@ -1173,89 +902,84 @@ export default function LegalRegistrationModal({
             </div>
           )}
 
-          {/* TAB 4: Gazette, Documents & Banking */}
-          {activeTab === 4 && (
+          {/* TAB 3: Status & Legal Evaluation */}
+          {activeTab === 3 && (
             <div className="space-y-4">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <FileCheck2 className="w-4 h-4 text-blue-600" />
-                <span>بررسی اسناد ثبتی، روزنامه رسمی و اطلاعات بانکی حقوقی</span>
+                <ShieldCheck className="w-4 h-4 text-blue-600" />
+                <span>وضعیت پرونده</span>
               </h3>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="sm:col-span-2 lg:col-span-3">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    تاریخ آگهی آخرین روزنامه رسمی
+                    وضعیت پرونده
+                  </label>
+                  <select
+                    value={lastStatus}
+                    onChange={e => {
+                      const newStatus = e.target.value;
+                      setLastStatus(newStatus);
+                      if (newStatus === "در انتظار تکمیل توسط کاربر") {
+                        setPhase("initial");
+                      } else {
+                        setPhase("processing");
+                      }
+                    }}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 cursor-pointer font-bold"
+                  >
+                    {STATUS_PRESETS.map(status => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                    {!STATUS_PRESETS.includes(lastStatus) && lastStatus && (
+                      <option value={lastStatus}>{lastStatus}</option>
+                    )}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    دلیل عدم تایید مدارک
                   </label>
                   <input
                     type="text"
-                    placeholder="مثال: روزنامه شماره ۲۲۳۴۵ مورخ ۱۴۰۲/۰۶/۱۵"
-                    value={newspaperNumber}
-                    onChange={e => setNewspaperNumber(e.target.value)}
+                    value={rejectionReason}
+                    onChange={e => setRejectionReason(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    نام بانک عامل
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="مثال: بانک ملی ایران / بانک سامان"
-                    value={bankName}
-                    onChange={e => setBankName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    شماره حساب بانکی شرکت
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="مثال: ۰۲۱۸۹۸۷۶۵۴۳۲۱"
-                    value={accountNumber}
-                    onChange={e => setAccountNumber(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    شماره شبای حساب حقوقی شرکت
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={26}
-                    placeholder="شماره ۲۴ رقمی شبا (IR...)"
-                    value={iban}
-                    onChange={e => setIban(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    تاریخ ارسال قرارداد امضا شده به کاربر / والکس
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="مثال: 1405/03/04"
+                  <ShamsiDatePicker
+                    label="تاریخ ارسال ایمیل جهت امضا قرارداد توسط کارشناس"
                     value={wallexSignedSent}
-                    onChange={e => setWallexSignedSent(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono focus:outline-none focus:border-blue-500"
-                    dir="ltr"
+                    onChange={setWallexSignedSent}
+                  />
+                </div>
+
+                <div>
+                  <ShamsiDatePicker
+                    label="تاریخ ارسال ایمیل امضا شده از طرف کاربر"
+                    value={userSignedReceived}
+                    onChange={setUserSignedReceived}
+                  />
+                </div>
+
+                <div>
+                  <ShamsiDatePicker
+                    label="ارسال نسخه  قرارداد امضا شده(والکس) برای کاربر"
+                    value={wallexContractSent}
+                    onChange={setWallexContractSent}
                   />
                 </div>
               </div>
             </div>
           )}
 
-          {/* TAB 5: Call Logs & Follow-ups */}
-          {activeTab === 5 && (
+          {/* TAB 4: Call Logs & Follow-ups */}
+          {activeTab === 4 && (
             <div className="space-y-4">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <PhoneCall className="w-4 h-4 text-blue-600" />
@@ -1266,16 +990,11 @@ export default function LegalRegistrationModal({
               <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">ثبت تماس جدید با نماینده شرکت:</span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">تاریخ تماس</label>
-                    <input
-                      type="text"
-                      value={newCallDate}
-                      onChange={e => setNewCallDate(e.target.value)}
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
-                      dir="ltr"
-                    />
-                  </div>
+                  <ShamsiDatePicker
+                    label="تاریخ تماس"
+                    value={newCallDate}
+                    onChange={setNewCallDate}
+                  />
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 mb-1">کارشناس تماس گیرنده</label>
@@ -1351,23 +1070,32 @@ export default function LegalRegistrationModal({
                     {callLogs.map((log, index) => (
                       <div
                         key={index}
-                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs flex items-center justify-between gap-3"
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs flex items-center justify-between gap-3 hover:border-slate-300 dark:hover:border-slate-600 transition-all group"
                       >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-slate-400">{log.date}</span>
                             <span className="font-bold text-slate-800 dark:text-slate-200">{log.expert}</span>
                             <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 dark:bg-slate-700 font-medium">
                               {log.status}
                             </span>
+                            {log.recallInterval && (
+                              <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/40">
+                                پیگیری: {log.recallInterval}
+                              </span>
+                            )}
                           </div>
-                          <p className="text-slate-600 dark:text-slate-300">{log.result}</p>
+                          <p className="text-slate-600 dark:text-slate-300 text-xs break-words">{log.result}</p>
                         </div>
-                        {log.recallInterval && (
-                          <span className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold whitespace-nowrap">
-                            پیگیری: {log.recallInterval}
-                          </span>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCallLog(index)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer flex-shrink-0"
+                          title="حذف این مورد از تاریخچه"
+                          aria-label="حذف این مورد از تاریخچه"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -1405,7 +1133,7 @@ export default function LegalRegistrationModal({
               </button>
             )}
 
-            {activeTab < 5 && (
+            {activeTab < 4 && (
               <button
                 type="button"
                 onClick={() => {
@@ -1414,7 +1142,7 @@ export default function LegalRegistrationModal({
                     return;
                   }
                   setValidationError("");
-                  setActiveTab(prev => Math.min(5, prev + 1));
+                  setActiveTab(prev => Math.min(4, prev + 1));
                 }}
                 className="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
               >
