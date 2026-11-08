@@ -27,7 +27,6 @@ import {
   Calendar,
   AlertTriangle,
   Info,
-  ShieldCheck,
   RotateCcw,
   Crown
 } from "lucide-react";
@@ -148,9 +147,6 @@ export default function SupportAgentPanel({
             <h1 className="text-sm font-black text-slate-900 dark:text-white">
               سامانه احراز هویت حقوقی والکس
             </h1>
-            <span className="text-xs text-amber-700 dark:text-amber-400 font-bold">
-              پنل کارشناس پشتیبانی (پاسخگویی به کاربران بر اساس استعلام شناسه ملی)
-            </span>
           </div>
         </div>
 
@@ -193,18 +189,10 @@ export default function SupportAgentPanel({
       {/* Main Support Agent Lookup Card */}
       <div className="bg-gradient-to-b from-white to-slate-50/70 dark:from-slate-900 dark:to-slate-900/60 border-2 border-amber-300/80 dark:border-amber-700/60 rounded-3xl p-6 sm:p-8 shadow-md">
         <div className="max-w-3xl mx-auto space-y-4 text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 text-xs font-bold">
-            <Search className="w-3.5 h-3.5" />
-            <span>استعلام اختصاصی پرونده حقوقی بر اساس شناسه ملی</span>
-          </div>
-
           <div>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
               استعلام وضعیت حساب حقوقی شرکت
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-xl mx-auto leading-relaxed">
-              جهت حفظ حریم خصوصی، فهرست کلی پرونده‌ها نمایش داده نمی‌شود. لطفاً هنگام ارتباط کاربر در چت آنلاین یا تماس تلفنی، شناسه ملی ۱۱ رقمی شرکت را وارد نمایید.
-            </p>
           </div>
 
           {/* Prominent Search Input Box */}
@@ -213,12 +201,12 @@ export default function SupportAgentPanel({
               <Search className="w-5 h-5 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="شناسه ملی ۱۱ رقمی شرکت یا لینک کاربر را وارد کنید (مثال: ۱۰۱۰۳۴۵۶۷۸۹ یا لینک والکس)..."
+                placeholder="جستجو با لینک کاربر یا ID"
                 value={nationalIdInput}
                 onChange={e => setNationalIdInput(e.target.value)}
                 onKeyDown={e => e.key === "Enter" && handleSearch()}
-                className="w-full pr-12 pl-10 py-3.5 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-amber-500 dark:focus:border-amber-500 rounded-2xl text-sm font-mono tracking-wider text-slate-900 dark:text-white focus:outline-none shadow-sm transition-all"
-                dir="ltr"
+                className="w-full pr-12 pl-10 py-3.5 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-amber-500 dark:focus:border-amber-500 rounded-2xl text-sm text-right placeholder:text-right text-slate-900 dark:text-white focus:outline-none shadow-sm transition-all"
+                dir="rtl"
               />
               {nationalIdInput && (
                 <button
@@ -237,7 +225,7 @@ export default function SupportAgentPanel({
                 className="w-full sm:w-auto px-6 py-3.5 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md shadow-amber-500/20 cursor-pointer whitespace-nowrap"
               >
                 <Search className="w-4 h-4" />
-                <span>استعلام پرونده</span>
+                <span>جستجوی شرکت</span>
               </button>
 
               {hasSearched && (
@@ -252,75 +240,10 @@ export default function SupportAgentPanel({
               )}
             </div>
           </div>
-
-          {/* Quick Demo Search Chips for Convenience */}
-          <div className="pt-2 flex items-center justify-center gap-1.5 flex-wrap text-[11px] text-slate-500">
-            <span className="font-semibold">نمونه شناسه‌های ملی جهت تست سریع:</span>
-            {accounts.slice(0, 3).map((acc) => (
-              <button
-                key={acc.id}
-                onClick={() => {
-                  setNationalIdInput(acc.nationalId || "");
-                  handleSearch(acc.nationalId || "");
-                }}
-                className="px-2.5 py-1 bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-slate-200 dark:border-slate-700 rounded-lg font-mono text-slate-700 dark:text-slate-300 text-xs transition-colors cursor-pointer"
-                dir="ltr"
-              >
-                {acc.nationalId}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
 
-      {/* INITIAL STATE: GUIDANCE WHEN NO SEARCH HAS BEEN PERFORMED */}
-      {!hasSearched && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 sm:p-10 shadow-xs space-y-8 animate-in fade-in duration-200">
-          <div className="text-center max-w-xl mx-auto space-y-3">
-            <div className="w-16 h-16 rounded-3xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 mx-auto flex items-center justify-center shadow-inner">
-              <ShieldCheck className="w-8 h-8" />
-            </div>
-            <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-              استعلام اختصاصی پرونده‌های حقوقی
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-              جهت حفظ محرمانگی و امنیت اطلاعات اشخاص حقوقی، کلیه پرونده‌ها صرفاً پس از جستجوی شناسه ملی ۱۱ رقمی شرکت نمایش داده می‌شوند.
-            </p>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl mx-auto text-right">
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-2">
-              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center">
-                <CheckCircle2 className="w-4 h-4" />
-              </div>
-              <h4 className="text-xs font-black text-slate-900 dark:text-white">استعلام آنی آخرین وضعیت</h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                مشاهده مرحله دقیق بررسی، فاز حقوقی، شماره شبا و شماره حساب بانکی و وضعیت استعلام روزنامه رسمی.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-2">
-              <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center">
-                <AlertTriangle className="w-4 h-4" />
-              </div>
-              <h4 className="text-xs font-black text-slate-900 dark:text-white">مشاهده یادداشت‌های نقص مدارک</h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                بررسی توضیحات و دلایل عدم تایید ثبت‌شده توسط کارشناسان حقوقی جهت راهنمایی دقیق کاربر.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-2">
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center">
-                <MessageSquare className="w-4 h-4" />
-              </div>
-              <h4 className="text-xs font-black text-slate-900 dark:text-white">کپی آماده پیام چت پشتیبانی</h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                تولید خودکار پاسخ استاندارد و محترمانه بر اساس آخرین وضعیت پرونده با امکان کپی یک‌کلیکه.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* SEARCH RESULT DETAILS (DISPLAYED ONLY AFTER SEARCHING) */}
       {hasSearched && (
@@ -352,73 +275,10 @@ export default function SupportAgentPanel({
 
           {matchedAccount ? (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-xl font-black text-slate-900 dark:text-white">
-                      {matchedAccount.companyName}
-                    </h3>
-                    {matchedAccount.subscriptionType === "vip" ? (
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-black flex items-center gap-1 shadow-2xs">
-                        <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>ویژه VIP</span>
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                        عادی استاندارد
-                      </span>
-                    )}
-                    {matchedAccount.companyType && (
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        {matchedAccount.companyType}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3 text-xs text-slate-500 flex-wrap">
-                    <span>شناسه ملی: <strong className="font-mono text-slate-800 dark:text-slate-200">{matchedAccount.nationalId}</strong></span>
-                    <span>|</span>
-                    <span>شماره ثبت: <strong className="font-mono text-slate-800 dark:text-slate-200">{matchedAccount.registrationNumber || "---"}</strong></span>
-                    {matchedAccount.registrationDate && (
-                      <>
-                        <span>|</span>
-                        <span>تاریخ ثبت شرکت: <strong className="font-mono text-slate-800 dark:text-slate-200">{matchedAccount.registrationDate}</strong></span>
-                      </>
-                    )}
-                    <span>|</span>
-                    <span>نماینده رابط: <strong className="text-slate-800 dark:text-slate-200">{matchedAccount.adminName || "مشخص نشده"}</strong></span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap">
-                  {/* Status Badge */}
-                  <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold shadow-2xs ${
-                    matchedAccount.phase === "approved"
-                      ? "bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
-                      : matchedAccount.rejectionReason
-                        ? "bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800"
-                        : matchedAccount.phase === "processing"
-                          ? "bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-800"
-                          : "bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
-                  }`}>
-                    {matchedAccount.phase === "approved" ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    ) : matchedAccount.rejectionReason ? (
-                      <AlertCircle className="w-4 h-4 text-rose-600" />
-                    ) : (
-                      <Clock className="w-4 h-4 text-purple-600" />
-                    )}
-                    <span>{matchedAccount.lastStatus}</span>
-                  </span>
-
-                  {/* Open Detail Modal Button */}
-                  <button
-                    onClick={() => setDetailModalAccount(matchedAccount)}
-                    className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-                  >
-                    <Eye className="w-4 h-4" />
-                    <span>مشاهده پرونده کامل</span>
-                  </button>
-                </div>
+              <div className="border-b border-slate-100 dark:border-slate-800 pb-5">
+                <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                  {matchedAccount.companyName}
+                </h3>
               </div>
 
               {/* Missing Documents & Legal Expert Comments */}
@@ -429,19 +289,13 @@ export default function SupportAgentPanel({
                     ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-900/60"
                     : "bg-blue-50/70 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/60"
               }`}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <ShieldAlert className={`w-5 h-5 ${
-                      matchedAccount.rejectionReason ? "text-rose-600" : matchedAccount.phase === "approved" ? "text-emerald-600" : "text-blue-600"
-                    }`} />
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                      {matchedAccount.rejectionReason ? "علت نقص مدارک و یادداشت کارشناس حقوقی:" : "وضعیت بررسی مدارک توسط کارشناس حقوقی:"}
-                    </h4>
-                  </div>
-
-                  <span className="text-xs text-slate-500 font-medium">
-                    کارشناس مسئول: <strong className="text-slate-800 dark:text-slate-200">{matchedAccount.expert}</strong>
-                  </span>
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className={`w-5 h-5 ${
+                    matchedAccount.rejectionReason ? "text-rose-600" : matchedAccount.phase === "approved" ? "text-emerald-600" : "text-blue-600"
+                  }`} />
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                    {matchedAccount.rejectionReason ? "علت نقص مدارک و یادداشت کارشناس حقوقی:" : "وضعیت بررسی مدارک توسط کارشناس حقوقی:"}
+                  </h4>
                 </div>
 
                 <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
@@ -460,82 +314,6 @@ export default function SupportAgentPanel({
                   )}
                 </div>
 
-                {/* Ready-to-copy chat response for user */}
-                <div className="pt-2 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <MessageSquare className="w-3.5 h-3.5 text-blue-600" />
-                      <span>متن آماده جهت پاسخگویی به کاربر در چت / تماس:</span>
-                    </span>
-
-                    <button
-                      onClick={() => handleCopyScript(generateChatScript(matchedAccount))}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs ${
-                        copied
-                          ? "bg-emerald-600 text-white"
-                          : "bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white"
-                      }`}
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>کپی شد!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>کپی متن جهت ارسال در چت</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  <div className="p-3 bg-slate-100/80 dark:bg-slate-800/80 rounded-xl text-xs text-slate-700 dark:text-slate-300 leading-relaxed border border-slate-200 dark:border-slate-700">
-                    {generateChatScript(matchedAccount)}
-                  </div>
-                </div>
-              </div>
-
-              {/* Fast Information Grid for the Searched Account */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                  <span className="text-slate-400 block mb-1">شماره حساب و شبای بانکی</span>
-                  <div className="space-y-0.5">
-                    <p className="font-bold font-mono text-slate-800 dark:text-slate-200" dir="ltr">
-                      {matchedAccount.iban || "ثبت نشده"}
-                    </p>
-                    {matchedAccount.accountNumber && (
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono" dir="ltr">
-                        حساب: {matchedAccount.accountNumber}
-                      </p>
-                    )}
-                    <span className="text-[10px] text-slate-400 block">{matchedAccount.bankName || "بانک ملی ایران"}</span>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                  <span className="text-slate-400 block mb-1">صاحبان امضا</span>
-                  <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                    {matchedAccount.signers || "مشخص شده در روزنامه رسمی"}
-                  </p>
-                  {matchedAccount.signatories && matchedAccount.signatories.length > 0 && (
-                    <span className="text-[11px] text-blue-600 dark:text-blue-400 block mt-0.5">
-                      {matchedAccount.signatories.length} نفر صاحب امضا ثبت شده
-                    </span>
-                  )}
-                </div>
-
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                  <span className="text-slate-400 block mb-1">استعلام روزنامه رسمی</span>
-                  <span className={`inline-flex items-center gap-1 font-bold ${
-                    matchedAccount.gazetteVerified ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
-                  }`}>
-                    {matchedAccount.gazetteVerified ? "✓ تایید شده" : "⏳ در انتظار بررسی"}
-                  </span>
-                  <p className="text-[10px] text-slate-400 truncate mt-0.5">
-                    {matchedAccount.newspaperNumber || "بدون شماره روزنامه"}
-                  </p>
-                </div>
               </div>
             </div>
           ) : (

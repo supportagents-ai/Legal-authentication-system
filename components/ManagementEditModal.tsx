@@ -54,12 +54,7 @@ export default function ManagementEditModal({
   const [customStatus, setCustomStatus] = useState("");
   const [isCustomStatus, setIsCustomStatus] = useState(false);
   const [phase, setPhase] = useState<StatusPhase>("processing");
-  const [rejectionReason, setRejectionReason] = useState("");
   const [prowal, setProwal] = useState("");
-  const [signers, setSigners] = useState("");
-  const [expertEmailSent, setExpertEmailSent] = useState("");
-  const [userSignedEmailRecv, setUserSignedEmailRecv] = useState("");
-  const [wallexSignedSent, setWallexSignedSent] = useState("");
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -82,12 +77,7 @@ export default function ManagementEditModal({
       }
 
       setPhase(account.phase || "processing");
-      setRejectionReason(account.rejectionReason || "");
       setProwal(account.prowal || "");
-      setSigners(account.signers || "");
-      setExpertEmailSent(account.expertSignatureEmailSentDate || "");
-      setUserSignedEmailRecv(account.userSignedEmailReceivedDate || "");
-      setWallexSignedSent(account.wallexSignedContractSentDate || "");
       setSaveSuccess(false);
     }
   }, [account, experts, isOpen]);
@@ -107,12 +97,7 @@ export default function ManagementEditModal({
       expert,
       lastStatus: finalStatus,
       phase,
-      rejectionReason: rejectionReason.trim(),
       prowal: prowal.trim(),
-      signers: signers.trim(),
-      expertSignatureEmailSentDate: expertEmailSent.trim(),
-      userSignedEmailReceivedDate: userSignedEmailRecv.trim(),
-      wallexSignedContractSentDate: wallexSignedSent.trim(),
     };
 
     setTimeout(() => {
@@ -253,7 +238,7 @@ export default function ManagementEditModal({
               >
                 {experts.map(exp => (
                   <option key={exp} value={exp}>
-                    {exp} (کارشناس حقوقی)
+                    {exp}
                   </option>
                 ))}
               </select>
@@ -303,25 +288,8 @@ export default function ManagementEditModal({
             )}
           </div>
 
-          {/* Manager Notes / Rejection Reason / Defects */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-              <span>توضیحات نظارتی مدیریت / اعلام نقص مدارک یا شرایط رفع نقص:</span>
-              <span className="text-[10px] text-slate-400">
-                (در پنل کارشناس پشتیبانی برای پاسخ به مشتری نمایش داده می‌شود)
-              </span>
-            </label>
-            <textarea
-              rows={2}
-              value={rejectionReason}
-              onChange={e => setRejectionReason(e.target.value)}
-              placeholder="مثال: نقص در معرفی‌نامه امضا شده، نیاز به ارسال تصویر واضح صفحه اول روزنامه رسمی..."
-              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-purple-500"
-            />
-          </div>
-
-          {/* Operational fields: Prowal & Signers */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {/* Operational field: Prowal */}
+          <div className="text-xs">
             <div className="space-y-1">
               <label className="font-bold text-slate-700 dark:text-slate-300">
                 شناسه پرووال / تیکت (Prowal):
@@ -333,60 +301,6 @@ export default function ManagementEditModal({
                 placeholder="مثال: PRW-8921"
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-slate-800 dark:text-slate-200 focus:outline-none"
               />
-            </div>
-            <div className="space-y-1">
-              <label className="font-bold text-slate-700 dark:text-slate-300">
-                صاحبان امضای مجاز:
-              </label>
-              <input
-                type="text"
-                value={signers}
-                onChange={e => setSigners(e.target.value)}
-                placeholder="مثال: مدیرعامل متفقاً با رئیس هیئت‌مدیره"
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Contract Tracking Dates */}
-          <div className="p-3.5 rounded-2xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/50 space-y-2">
-            <h4 className="text-[11px] font-bold text-purple-900 dark:text-purple-300">
-              تاریخ‌های ثبت و تبادل قرارداد:
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-              <div>
-                <span className="text-[10px] text-slate-400 block mb-0.5">ارسال ایمیل امضا:</span>
-                <input
-                  type="text"
-                  value={expertEmailSent}
-                  onChange={e => setExpertEmailSent(e.target.value)}
-                  placeholder="1405/03/01"
-                  className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono text-[11px]"
-                  dir="ltr"
-                />
-              </div>
-              <div>
-                <span className="text-[10px] text-slate-400 block mb-0.5">دریافت قرارداد امضا شده:</span>
-                <input
-                  type="text"
-                  value={userSignedEmailRecv}
-                  onChange={e => setUserSignedEmailRecv(e.target.value)}
-                  placeholder="1405/03/03"
-                  className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono text-[11px]"
-                  dir="ltr"
-                />
-              </div>
-              <div>
-                <span className="text-[10px] text-slate-400 block mb-0.5">ارسال نسخه نهایی والکس:</span>
-                <input
-                  type="text"
-                  value={wallexSignedSent}
-                  onChange={e => setWallexSignedSent(e.target.value)}
-                  placeholder="1405/03/05"
-                  className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono text-[11px]"
-                  dir="ltr"
-                />
-              </div>
             </div>
           </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { 
   X, 
   Building2, 
@@ -27,10 +27,12 @@ import {
   File,
   UserPlus,
   Plus,
-  Crown
+  Crown,
+  User
 } from "lucide-react";
 import { LegalAccount, CallLog, StatusPhase, UploadedDocument, SignatoryMember } from "@/lib/mockData";
-import { getTodayShamsiString } from "@/lib/utils";
+import { getTodayShamsiString, normalizePersianSearchText } from "@/lib/utils";
+import { AuthUser } from "@/lib/auth";
 import ShamsiDatePicker from "./ShamsiDatePicker";
 
 const SIGNATORY_ROLES = [
@@ -92,8 +94,10 @@ interface LegalRegistrationModalProps {
   onClose: () => void;
   onSave: (account: LegalAccount) => void;
   initialAccount?: LegalAccount | null;
+  existingAccounts?: LegalAccount[];
   experts: string[];
   initialMode?: string;
+  currentUser?: AuthUser | null;
 }
 
 const COMPANY_TYPES = [
@@ -135,7 +139,9 @@ export default function LegalRegistrationModal({
   onClose,
   onSave,
   initialAccount,
+  existingAccounts,
   experts,
+  currentUser,
 }: LegalRegistrationModalProps) {
   // Tabs: 1 = Basic/Registry, 2 = Status & Evaluation, 3 = Signers & Admin, 4 = Gazette & Banking, 5 = Call Logs
   const [activeTab, setActiveTab] = useState<number>(1);
@@ -144,6 +150,40 @@ export default function LegalRegistrationModal({
   // Form Fields - Basic
   const [id, setId] = useState("");
   const [companyName, setCompanyName] = useState("");
+
+  // Check if company already exists to prevent duplicate entries
+  const matchedExistingAccount = useMemo(() => {
+    if (!existingAccounts || existingAccounts.length === 0 || initialAccount) return null;
+    const norm = normalizePersianSearchText(companyName);
+    if (!norm || norm.length < 3 || norm === "نام شرکت") return null;
+    return existingAccounts.find(x => normalizePersianSearchText(x.companyName) === norm) || null;
+  }, [existingAccounts, companyName, initialAccount]);
+
+  const handleLoadExisting = (acc: LegalAccount) => {
+    setId(acc.id);
+    setCompanyName(acc.companyName || "");
+    setSubscriptionType(acc.subscriptionType || "standard");
+    setCompanyType(acc.companyType || COMPANY_TYPES[0]);
+    setNationalId(acc.nationalId || "");
+    setRegistrationNumber(acc.registrationNumber || "");
+    setEconomicCode(acc.economicCode || "");
+    setAdminName(acc.adminName || "");
+    setCompanyPhone(acc.companyPhone || "");
+    setCompanyAddress(acc.companyAddress || "");
+    setPostalCode(acc.postalCode || "");
+    setExpert((currentUser?.fullName?.trim()) || acc.expert || "آیگین صدیق");
+    setProwal(acc.prowal || "");
+    setDate(acc.date || date);
+    setLastStatus(acc.lastStatus || STATUS_PRESETS[0]);
+    setPhase(acc.phase || "initial");
+    setRejectionReason(acc.rejectionReason || "");
+    setProfileUrl(acc.profileUrl || "");
+    setSigners(acc.signers || "");
+    if (acc.signatories && acc.signatories.length > 0) {
+      setSignatories(acc.signatories);
+    }
+    setCallLogs(acc.callLogs ? [...acc.callLogs] : []);
+  };
   const [subscriptionType, setSubscriptionType] = useState<'vip' | 'standard'>("standard");
   const [companyType, setCompanyType] = useState(COMPANY_TYPES[0]);
   const [nationalId, setNationalId] = useState("");
@@ -224,7 +264,9 @@ export default function LegalRegistrationModal({
       setCompanyPhone(initialAccount.companyPhone || "");
       setCompanyAddress(initialAccount.companyAddress || "");
       setPostalCode(initialAccount.postalCode || "");
-      setExpert(initialAccount.expert || experts[0] || "آیگین صدیق");
+      const initialExp = (currentUser?.fullName?.trim()) || initialAccount.expert || experts[0] || "آیگین صدیق";
+      setExpert(initialExp);
+      setNewCallExpert(currentUser?.fullName?.trim() || initialExp);
       setProwal(initialAccount.prowal || "");
       setDate(initialAccount.date || today);
       setLastStatus(initialAccount.lastStatus || STATUS_PRESETS[0]);
@@ -257,6 +299,7 @@ export default function LegalRegistrationModal({
     } else {
       // Create new clean account
       const randomUid = Math.floor(100000000 + Math.random() * 900000000).toString();
+      const defaultExp = (currentUser?.fullName?.trim()) || experts[0] || "آیگین صدیق";
       setId(randomUid);
       setCompanyName("");
       setSubscriptionType("standard");
@@ -269,13 +312,14 @@ export default function LegalRegistrationModal({
       setCompanyPhone("");
       setCompanyAddress("");
       setPostalCode("");
-      setExpert(experts[0] || "آیگین صدیق");
+      setExpert(defaultExp);
+      setNewCallExpert(defaultExp);
       setProwal("");
       setDate(today);
       setLastStatus(STATUS_PRESETS[0]);
       setPhase("initial");
       setRejectionReason("");
-      setProfileUrl(`https://wallex.ir/admin/users/${randomUid}`);
+      setProfileUrl("");
       setSigners("");
       setSignatories([]);
       setSignersRules("");
@@ -300,7 +344,7 @@ export default function LegalRegistrationModal({
     setNewSignerRole(SIGNATORY_ROLES[0]);
     setSignerInputError("");
     setNewCallDate(today);
-  }, [isOpen, initialAccount, experts]);
+  }, [isOpen, initialAccount, experts, currentUser]);
 
   // File upload handler for PDF & JPEG/PNG documents
   const handleFileUpload = (
@@ -390,6 +434,9 @@ export default function LegalRegistrationModal({
       recallInterval: newCallInterval.trim() || undefined
     };
     setCallLogs([log, ...callLogs]);
+    if (newCallExpert) {
+      setExpert(newCallExpert);
+    }
     setNewCallInterval("");
   };
 
@@ -415,9 +462,13 @@ export default function LegalRegistrationModal({
     const completion = calculateCompletion();
 
     const formattedSigners = signers.trim() || signatories.map(s => `${s.fullName} (${s.role}${s.nationalId ? ` - کد ملی: ${s.nationalId}` : ""})`).join("، ");
+    const finalExpert = (currentUser?.fullName?.trim()) || expert.trim() || "آیگین صدیق";
+    const today = getTodayShamsiString() || "1405/03/04";
+
+    const finalId = matchedExistingAccount ? matchedExistingAccount.id : (id || Math.floor(100000000 + Math.random() * 900000000).toString());
 
     const account: LegalAccount = {
-      id: id || Math.floor(100000000 + Math.random() * 900000000).toString(),
+      id: finalId,
       companyName: companyName.trim(),
       subscriptionType,
       adminName: adminName.trim(),
@@ -425,9 +476,11 @@ export default function LegalRegistrationModal({
       signatories,
       signersRules: signersRules.trim(),
       lastStatus: lastStatus.trim(),
-      expert,
+      expert: finalExpert,
+      lastUpdatedBy: finalExpert,
+      lastUpdatedAt: today,
       prowal: prowal.trim(),
-      date,
+      date: initialAccount?.date || date || today,
       phase,
       rejectionReason: rejectionReason.trim(),
       profileUrl: profileUrl || `https://wallex.ir/admin/users/${id}`,
@@ -467,7 +520,7 @@ export default function LegalRegistrationModal({
     { id: 1, label: "مشخصات ثبتی و شرکتی", icon: Building2 },
     { id: 2, label: "مشخصات صاحبین امضا", icon: Users },
     { id: 3, label: "وضعیت پرونده", icon: ShieldCheck },
-    { id: 4, label: "تاریخچه مکالمات و پیگیری", icon: PhoneCall },
+    { id: 4, label: "ثبت مکالمات و پیگیری", icon: PhoneCall },
   ];
 
   return (
@@ -488,7 +541,7 @@ export default function LegalRegistrationModal({
                   {initialAccount ? `ویرایش و تکمیل پرونده حقوقی (${initialAccount.companyName})` : "فرم جامع ثبت پرونده و احراز هویت حقوقی"}
                 </h2>
                 <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300">
-                  دسترسی کارشناس حقوقی
+                  {currentUser?.fullName ? `کارشناس فعال: ${currentUser.fullName}` : "دسترسی کارشناس حقوقی"}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -596,8 +649,7 @@ export default function LegalRegistrationModal({
                   </label>
                   <input
                     type="text"
-                    placeholder="مثال: https://wallex.ir/admin/users/12345 یا 12345"
-                    value={profileUrl || (id ? `https://wallex.ir/admin/users/${id}` : "")}
+                    value={profileUrl}
                     onChange={e => {
                       const val = e.target.value;
                       setProfileUrl(val);
@@ -606,9 +658,31 @@ export default function LegalRegistrationModal({
                         setId(match[0]);
                       }
                     }}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 font-mono text-left"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 font-mono text-left"
                     dir="ltr"
                   />
+                </div>
+
+                {/* کارشناس مسئول پرونده */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-blue-600" />
+                    <span>کارشناس حقوقی مسئول و ثبت‌کننده پرونده *</span>
+                  </label>
+                  <select
+                    value={expert}
+                    onChange={e => setExpert(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500 cursor-pointer"
+                  >
+                    {experts.map(exp => (
+                      <option key={exp} value={exp}>
+                        {exp}
+                      </option>
+                    ))}
+                    {!experts.includes(expert) && expert && (
+                      <option value={expert}>{expert}</option>
+                    )}
+                  </select>
                 </div>
 
                 <div className="sm:col-span-2">
@@ -617,11 +691,29 @@ export default function LegalRegistrationModal({
                   </label>
                   <input
                     type="text"
-                    placeholder="مثال: شرکت پیشگامان تجارت هوشمند ایرانیان"
                     value={companyName}
                     onChange={e => setCompanyName(e.target.value)}
+                    placeholder="مثال: توسعه فناوری سوشیانت"
                     className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500"
                   />
+                  {matchedExistingAccount && (
+                    <div className="mt-2 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <div>
+                          <p className="font-bold">شرکت «{matchedExistingAccount.companyName}» قبلاً در سامانه ثبت شده است.</p>
+                          <p className="text-[11px] text-amber-700 dark:text-amber-300">برای جلوگیری از ایجاد رکورد تکراری، اطلاعات جدید و سوابق پیگیری مستقیماً بر روی همین پرونده به‌روزرسانی خواهند شد.</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleLoadExisting(matchedExistingAccount)}
+                        className="px-3 py-1.5 bg-amber-200 hover:bg-amber-300 dark:bg-amber-800 dark:hover:bg-amber-700 text-amber-900 dark:text-amber-100 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+                      >
+                        بارگذاری پرونده موجود
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* بخش نوع اشتراک حقوقی */}
@@ -712,7 +804,6 @@ export default function LegalRegistrationModal({
                   </label>
                   <input
                     type="text"
-                    placeholder="مثال: علیرضا محمدی - کد ملی: ۰۰۱۷۶۵۴۳۲۱"
                     value={adminName}
                     onChange={e => setAdminName(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500"
@@ -806,7 +897,6 @@ export default function LegalRegistrationModal({
                         </label>
                         <input
                           type="text"
-                          placeholder="مثال: علی حسینی"
                           value={newSignerName}
                           onChange={e => {
                             setNewSignerName(e.target.value);
@@ -830,7 +920,6 @@ export default function LegalRegistrationModal({
                         <input
                           type="text"
                           maxLength={10}
-                          placeholder="مثال: ۰۰۱۲۳۴۵۶۷۸"
                           value={newSignerNationalId}
                           onChange={e => {
                             const val = e.target.value.replace(/\D/g, "");
@@ -892,7 +981,6 @@ export default function LegalRegistrationModal({
                   </label>
                   <input
                     type="text"
-                    placeholder="نحوه حق امضای تعهدآور را تایپ کنید (مثال: متفقاً همراه با مهر شرکت / منفرداً مدیرعامل)"
                     value={signersRules}
                     onChange={e => setSignersRules(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500"
@@ -911,7 +999,7 @@ export default function LegalRegistrationModal({
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="sm:col-span-2 lg:col-span-3">
+                <div className="sm:col-span-2 lg:col-span-2">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     وضعیت پرونده
                   </label>
@@ -935,6 +1023,40 @@ export default function LegalRegistrationModal({
                     ))}
                     {!STATUS_PRESETS.includes(lastStatus) && lastStatus && (
                       <option value={lastStatus}>{lastStatus}</option>
+                    )}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>شماره ثبت پرووال</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={prowal}
+                    onChange={e => setProwal(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 font-mono text-right"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-blue-600" />
+                    <span>کارشناس حقوقی مسئول و ثبت‌کننده وضعیت</span>
+                  </label>
+                  <select
+                    value={expert}
+                    onChange={e => setExpert(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500 cursor-pointer"
+                  >
+                    {experts.map(exp => (
+                      <option key={exp} value={exp}>
+                        {exp}
+                      </option>
+                    ))}
+                    {!experts.includes(expert) && expert && (
+                      <option value={expert}>{expert}</option>
                     )}
                   </select>
                 </div>
@@ -997,14 +1119,23 @@ export default function LegalRegistrationModal({
                   />
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">کارشناس تماس گیرنده</label>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1 flex items-center justify-between">
+                      <span>کارشناس تماس‌گیرنده</span>
+                      {currentUser?.fullName && (
+                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                          {currentUser.fullName} (شما)
+                        </span>
+                      )}
+                    </label>
                     <select
                       value={newCallExpert}
                       onChange={e => setNewCallExpert(e.target.value)}
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs cursor-pointer"
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs cursor-pointer font-bold"
                     >
                       {experts.map(exp => (
-                        <option key={exp} value={exp}>{exp}</option>
+                        <option key={exp} value={exp}>
+                          {exp}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -1039,7 +1170,6 @@ export default function LegalRegistrationModal({
                     <label className="block text-[11px] font-semibold text-slate-500 mb-1">بازه پیگیری بعدی</label>
                     <input
                       type="text"
-                      placeholder="مثال: ۲ روز کاری دیگر"
                       value={newCallInterval}
                       onChange={e => setNewCallInterval(e.target.value)}
                       className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"

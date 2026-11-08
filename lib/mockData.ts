@@ -1,4 +1,5 @@
 import { RAW_WALLEX_CSV } from "./rawCsv";
+import { normalizePersianSearchText } from "./utils";
 
 export interface CallLog {
   date: string; // تاریخ تماس خروجی
@@ -22,6 +23,8 @@ export interface LegalAccount {
   date: string; // تاریخ ثبت نام در والکس
   expert: string; // کارشناس پرونده
   lastStatus: string; // آخرین وضعیت
+  lastUpdatedBy?: string; // آخرین کارشناس ثبت‌کننده یا ویرایش‌کننده
+  lastUpdatedAt?: string; // تاریخ آخرین به‌روزرسانی
   phase: StatusPhase; // فاز رنگی محصول (سفید: اطلاعات اولیه، آبی: نزدیک تایید، سبز: تایید نهایی)
   profileUrl: string; // لینک پروفایل ادمین
   adminName: string; // نام ادمین
@@ -219,7 +222,71 @@ export function parseWallexCsv(): LegalAccount[] {
     });
   }
 
-  return accounts;
+  return consolidateLegalAccounts(accounts);
+}
+
+// Consolidation engine: guarantees that each company name is registered strictly once
+// and merges all status updates, rejection reasons, and call logs onto the single record
+export function consolidateLegalAccounts(list: LegalAccount[]): LegalAccount[] {
+  const map = new Map<string, LegalAccount>();
+
+  for (const item of list) {
+    const rawName = (item.companyName || "").trim();
+    const normName = normalizePersianSearchText(rawName);
+    const cleanNat = (item.nationalId || "").replace(/\D/g, "");
+
+    // Master key: normalized company name (if meaningful) or 11-digit national ID or ID
+    const key = (normName && normName !== "نام شرکت")
+      ? `comp_${normName}`
+      : (cleanNat && cleanNat.length === 11 ? `nat_${cleanNat}` : `id_${item.id}`);
+
+    if (!map.has(key)) {
+      map.set(key, { ...item, callLogs: item.callLogs ? [...item.callLogs] : [] });
+    } else {
+      const existing = map.get(key)!;
+
+      // Merge call logs without duplicate dates & results
+      const mergedLogs = [...(existing.callLogs || [])];
+      for (const log of (item.callLogs || [])) {
+        const isDup = mergedLogs.some(
+          l => l.date === log.date && l.expert === log.expert && l.result === log.result
+        );
+        if (!isDup) {
+          mergedLogs.push(log);
+        }
+      }
+
+      // Pick the more recent or updated status/reason
+      const useItemStatus = Boolean(item.lastStatus && item.lastStatus !== "در انتظار تکمیل توسط کاربر") || !existing.lastStatus;
+
+      const consolidated: LegalAccount = {
+        ...existing,
+        companyName: item.companyName || existing.companyName,
+        adminName: item.adminName || existing.adminName,
+        profileUrl: item.profileUrl || existing.profileUrl,
+        nationalId: item.nationalId || existing.nationalId,
+        registrationNumber: item.registrationNumber || existing.registrationNumber,
+        companyPhone: item.companyPhone || existing.companyPhone,
+        companyAddress: item.companyAddress || existing.companyAddress,
+        postalCode: item.postalCode || existing.postalCode,
+        signers: item.signers || existing.signers,
+        signersRules: item.signersRules || existing.signersRules,
+        prowal: item.prowal || existing.prowal,
+        lastStatus: useItemStatus ? item.lastStatus : existing.lastStatus,
+        phase: (item.phase === "approved" || existing.phase === "approved") ? "approved" : (item.phase === "processing" || existing.phase === "processing") ? "processing" : "initial",
+        rejectionReason: item.rejectionReason || existing.rejectionReason,
+        expert: item.expert || existing.expert,
+        date: item.date && item.date > existing.date ? item.date : existing.date,
+        callLogs: mergedLogs,
+        formCompletionPercentage: Math.max(item.formCompletionPercentage || 0, existing.formCompletionPercentage || 0),
+        subscriptionType: item.subscriptionType === "vip" || existing.subscriptionType === "vip" ? "vip" : "standard"
+      };
+
+      map.set(key, consolidated);
+    }
+  }
+
+  return Array.from(map.values());
 }
 
 export const INITIAL_LEGAL_ACCOUNTS: LegalAccount[] = [];

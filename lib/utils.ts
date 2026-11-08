@@ -122,3 +122,29 @@ export function isShamsiDateInPeriod(
 
   return true;
 }
+
+// Normalize Persian and Arabic text for resilient, fuzzy-tolerant search
+export function normalizePersianSearchText(str: string | undefined | null): string {
+  if (!str) return "";
+  return str
+    .toString()
+    .toLowerCase()
+    .trim()
+    .replace(/[\u064B-\u065F\u0670]/g, "") // remove arabic diacritics / tashkeel
+    .replace(/[ي]/g, "ی")
+    .replace(/[ك]/g, "ک")
+    .replace(/[ة]/g, "ه")
+    .replace(/[آإأٱ]/g, "ا")
+    .replace(/[\u200B-\u200D\uFEFF\u200C]/g, " ") // replace zero-width spaces / ZWNJ with space
+    .replace(/[۰٠]/g, "0")
+    .replace(/[۱١]/g, "1")
+    .replace(/[۲٢]/g, "2")
+    .replace(/[۳٣]/g, "3")
+    .replace(/[۴٤]/g, "4")
+    .replace(/[۵٥]/g, "5")
+    .replace(/[۶٦]/g, "6")
+    .replace(/[۷٧]/g, "7")
+    .replace(/[۸٨]/g, "8")
+    .replace(/[۹٩]/g, "9")
+    .replace(/\s+/g, " ");
+}

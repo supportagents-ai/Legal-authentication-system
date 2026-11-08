@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { LegalAccount } from "@/lib/mockData";
+import { LegalAccount, parseWallexCsv, consolidateLegalAccounts } from "@/lib/mockData";
 import { AuthUser, getCurrentUser, logoutUser } from "@/lib/auth";
 import LandingPage from "@/components/LandingPage";
 import LegalSpecialistPanel from "@/components/LegalSpecialistPanel";
@@ -44,27 +44,61 @@ export default function Home() {
       setCurrentRole("landing");
     }
 
-    // 3. Clean accounts state
+    // 3. Accounts data restore (Loads existing records, falls back to prior sessions or CSV database)
     const storageKey = "wallex_legal_accounts_v5_clean";
     const stored = localStorage.getItem(storageKey);
     let loadedAccounts: LegalAccount[] = [];
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
+        if (Array.isArray(parsed) && parsed.length > 0) {
           loadedAccounts = parsed;
         }
       } catch {
         loadedAccounts = [];
       }
     }
-    setAccounts(loadedAccounts);
+
+    // If empty in current storage key, check prior localStorage keys
+    if (loadedAccounts.length === 0) {
+      const priorKeys = [
+        "wallex_legal_accounts",
+        "wallex_legal_accounts_v4",
+        "wallex_legal_accounts_v3",
+        "wallex_legal_accounts_v2",
+        "wallex_legal_accounts_v1"
+      ];
+      for (const key of priorKeys) {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              loadedAccounts = parsed;
+              break;
+            }
+          } catch {
+            // continue
+          }
+        }
+      }
+    }
+
+    // If still empty, restore from the full official Wallex corporate database CSV
+    if (loadedAccounts.length === 0) {
+      loadedAccounts = parseWallexCsv();
+    }
+
+    const uniqueAccounts = consolidateLegalAccounts(loadedAccounts);
+    setAccounts(uniqueAccounts);
+    localStorage.setItem(storageKey, JSON.stringify(uniqueAccounts));
     setIsClient(true);
   }, []);
 
   const saveToStorage = (updatedList: LegalAccount[]) => {
-    setAccounts(updatedList);
-    localStorage.setItem("wallex_legal_accounts_v5_clean", JSON.stringify(updatedList));
+    const consolidated = consolidateLegalAccounts(updatedList);
+    setAccounts(consolidated);
+    localStorage.setItem("wallex_legal_accounts_v5_clean", JSON.stringify(consolidated));
   };
 
   // Direct login without intermediate role selection screen:
@@ -192,6 +226,7 @@ export default function Home() {
         onSave={handleQuickRegistrationSave}
         experts={EXPERTS}
         initialMode="initial_only"
+        currentUser={currentUser}
       />
 
       {/* Change Password Modal (Minimalist: Lock Logo, 3 Boxes & Submit Button) */}
