@@ -65,6 +65,18 @@ export function getTodayShamsiString(): string {
   return "1405/03/04"; // Default static fallback date matching current Shamsi date (2026-05-25)
 }
 
+// Get current system time as HH:mm string (24-hour format)
+export function getCurrentTimeString(): string {
+  try {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    return `${hours}:${minutes}`;
+  } catch (e) {
+    return "12:00";
+  }
+}
+
 // Convert a Shamsi date string (YYYY/MM/DD) to standard Gregorian JavaScript Date
 export function parseShamsiToGregorianDate(shamsiStr: string): Date | null {
   if (!shamsiStr) return null;

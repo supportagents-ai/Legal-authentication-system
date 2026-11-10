@@ -33,6 +33,7 @@ export interface LegalAccount {
   signatories?: SignatoryMember[]; // لیست صاحبان امضا به همراه کدملی و سمت
   signersRules?: string; // نحوه حق امضای تعهدآور شرکت
   rejectionReason: string; // دلیل عدم تایید یا توضیحات تکمیلی
+  rejectionUpdatedAt?: string; // تاریخ و ساعت ثبت عدم تایید مدارک (مثال: 1405/03/04 - 14:30)
   prowal: string; // پرووال (شناسه تیکت یا بیزاجی)
   expertSignatureEmailSentDate: string; // تاریخ ارسال ایمیل جهت امضا قرارداد توسط کارشناس
   userSignedEmailReceivedDate: string; // تاریخ دریافت ایمیل امضا شده از طرف کاربر

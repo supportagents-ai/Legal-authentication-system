@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthUser, authenticateUser, saveCurrentUser } from "@/lib/auth";
 
@@ -47,10 +48,20 @@ export default function LandingPage({
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-xl space-y-6">
-        {/* تیتر کادر: سامانه احراز هویت حقوقی والکس */}
-        <div className="text-center">
+    <div className="min-h-screen bg-transparent flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-xl space-y-6">
+        {/* لوگو و تیتر کادر: سامانه احراز هویت حقوقی والکس */}
+        <div className="text-center space-y-3">
+          <div className="flex justify-center">
+            <Image
+              src="/assets/aistudio/image_c21ed8d6.png"
+              alt="Wallex"
+              width={150}
+              height={38}
+              className="h-9 w-auto object-contain"
+              priority
+            />
+          </div>
           <h1 className="text-xl font-black text-slate-900 dark:text-white">
             سامانه احراز هویت حقوقی والکس
           </h1>

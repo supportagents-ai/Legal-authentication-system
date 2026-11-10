@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Image from "next/image";
 import { 
   BarChart3, 
   TrendingUp, 
@@ -60,6 +61,7 @@ export default function ManagementPanel({
   const [activeChartTab, setActiveChartTab] = useState<"status" | "trend" | "experts">("status");
   const [trendMetric, setTrendMetric] = useState<"daily" | "cumulative">("daily");
   const [hoveredTrendIdx, setHoveredTrendIdx] = useState<number | null>(null);
+  const [reasonModalAccount, setReasonModalAccount] = useState<LegalAccount | null>(null);
 
   // Filtered accounts for management reporting
   const filteredAccounts = useMemo(() => {
@@ -309,8 +311,15 @@ export default function ManagementPanel({
       {/* Top Banner & Role Navigation */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="bg-purple-600 w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-md shadow-purple-500/20">
-            <BarChart3 className="w-5 h-5" />
+          <div className="h-9 px-2.5 rounded-xl flex items-center justify-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
+            <Image
+              src="/assets/aistudio/image_c21ed8d6.png"
+              alt="Wallex"
+              width={80}
+              height={24}
+              className="h-6 w-auto object-contain"
+              priority
+            />
           </div>
           <div>
             <h1 className="text-sm font-black text-slate-900 dark:text-white">
@@ -907,9 +916,6 @@ export default function ManagementPanel({
                       </div>
                       <span className="font-extrabold text-sm text-slate-900 dark:text-white">{exp.name}</span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-xs font-mono font-bold">
-                      {exp.conversionPct}% تایید
-                    </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
@@ -1055,13 +1061,14 @@ export default function ManagementPanel({
                   <th className="p-4">نام و شناسه ملی شرکت</th>
                   <th className="p-4">کارشناس مسئول</th>
                   <th className="p-4">وضعیت احراز هویت</th>
+                  <th className="p-4">علت عدم تایید مدارک</th>
                   <th className="p-4">تماس‌های پیگیری</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredAccounts.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-10 text-center text-slate-400">
+                    <td colSpan={6} className="p-10 text-center text-slate-400">
                       <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
                         پرونده‌ای با نام یا مشخصات «{searchQuery}» یافت نشد.
                       </p>
@@ -1103,6 +1110,44 @@ export default function ManagementPanel({
                         </span>
                       </td>
 
+                      <td className="p-4 max-w-[260px] align-top">
+                        {acc.rejectionReason ? (() => {
+                          const isLong = acc.rejectionReason.length > 25;
+                          const previewText = isLong
+                            ? acc.rejectionReason.slice(0, 24).trim() + "..."
+                            : acc.rejectionReason;
+                          return (
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1.5 text-xs flex-wrap">
+                                <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                                <span className="font-semibold text-rose-800 dark:text-rose-300">
+                                  {previewText}
+                                </span>
+                                {isLong && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setReasonModalAccount(acc)}
+                                    className="px-2 py-0.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-lg text-[10px] font-bold cursor-pointer transition-colors shrink-0"
+                                    title="مشاهده متن کامل علت نقص در پنجره"
+                                  >
+                                    بیشتر
+                                  </button>
+                                )}
+                              </div>
+                              {acc.rejectionUpdatedAt && (
+                                <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono block">
+                                  {acc.rejectionUpdatedAt}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })() : (
+                          <span className="text-slate-400 text-[11px]">
+                            {acc.phase === "approved" ? "— (تایید نهایی شده)" : "— (بدون نقص مدارک)"}
+                          </span>
+                        )}
+                      </td>
+
                       <td className="p-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
                         {acc.callLogs?.length || 0} تماس
                       </td>
@@ -1111,6 +1156,81 @@ export default function ManagementPanel({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Dialog for Full Rejection Reason (پنجره مشاهده کامل علت عدم تایید مدارک) */}
+      {reasonModalAccount && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
+          <div 
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150"
+            dir="rtl"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-inner">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                    علت عدم تایید مدارک
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+                    {reasonModalAccount.companyName}
+                    {reasonModalAccount.nationalId && (
+                      <span className="font-mono text-[11px] mr-1.5 opacity-80" dir="ltr">({reasonModalAccount.nationalId})</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReasonModalAccount(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+                title="بستن پنجره"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="space-y-3">
+              <div className="p-4 bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 rounded-2xl">
+                <span className="text-[11px] font-bold text-rose-800 dark:text-rose-300 block mb-1.5">
+                  متن کامل توضیحات و نواقص ثبت‌شده:
+                </span>
+                <p className="text-xs sm:text-sm font-semibold text-rose-950 dark:text-rose-100 leading-relaxed whitespace-pre-wrap break-words">
+                  {reasonModalAccount.rejectionReason}
+                </p>
+              </div>
+
+              {/* Meta details: Date, Expert */}
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
+                  <span className="text-[10px] text-slate-400 block mb-0.5">کارشناس حقوقی مسئول:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">{reasonModalAccount.expert}</span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
+                  <span className="text-[10px] text-slate-400 block mb-0.5">تاریخ و ساعت ثبت نقص:</span>
+                  <span className="font-bold font-mono text-slate-800 dark:text-slate-200" dir="ltr">
+                    {reasonModalAccount.rejectionUpdatedAt || reasonModalAccount.date}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setReasonModalAccount(null)}
+                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
+              >
+                بستن
+              </button>
+            </div>
           </div>
         </div>
       )}

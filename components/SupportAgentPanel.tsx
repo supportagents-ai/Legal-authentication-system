@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Image from "next/image";
 import { 
   Search, 
   Building2, 
@@ -140,8 +141,15 @@ export default function SupportAgentPanel({
       {/* Top Banner & Role Navigation */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="bg-amber-500 w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-md shadow-amber-500/20">
-            <Building2 className="w-5 h-5" />
+          <div className="h-9 px-2.5 rounded-xl flex items-center justify-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
+            <Image
+              src="/assets/aistudio/image_c21ed8d6.png"
+              alt="Wallex"
+              width={80}
+              height={24}
+              className="h-6 w-auto object-contain"
+              priority
+            />
           </div>
           <div>
             <h1 className="text-sm font-black text-slate-900 dark:text-white">
