@@ -44,7 +44,7 @@ interface ManagementPanelProps {
   onLogout?: () => void;
 }
 
-const EXPERTS = ["آیگین صدیق", "غزل خدائی", "اسما فاضلی"];
+const EXPERTS = ["آیگین صدیق", "غزل خدائی", "اسما فاضلی", "امیرعلی حقیقت"];
 
 export default function ManagementPanel({
   accounts,
@@ -1033,15 +1033,18 @@ export default function ManagementPanel({
         </div>
       </div>
 
-      {/* Main Management Records Audit Table (Displayed only when a search is entered) */}
-      {searchQuery.trim() !== "" && (
+      {/* Main Management Records Audit Table (Displayed when search or any filter is active) */}
+      {(searchQuery.trim() !== "" || selectedPeriod !== "all" || selectedExpert !== "all" || selectedPhase !== "all" || selectedStatusPreset !== "all") && (
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden animate-in fade-in duration-200">
-          <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <div>
+          <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2.5">
               <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-purple-600" />
                 <span>فهرست تفصیلی پرونده‌های حقوقی جهت بررسی مدیریتی</span>
               </h3>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-mono">
+                {filteredAccounts.length} پرونده
+              </span>
             </div>
 
             <button
@@ -1070,20 +1073,28 @@ export default function ManagementPanel({
                   <tr>
                     <td colSpan={6} className="p-10 text-center text-slate-400">
                       <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
-                        پرونده‌ای با نام یا مشخصات «{searchQuery}» یافت نشد.
+                        {searchQuery.trim() !== ""
+                          ? `پرونده‌ای با نام یا مشخصات «${searchQuery}» مطابق فیلترهای انتخاب‌شده یافت نشد.`
+                          : "هیچ پرونده‌ای مطابق فیلترهای انتخاب‌شده یافت نشد."}
                       </p>
                       <button
                         type="button"
-                        onClick={() => setSearchQuery("")}
+                        onClick={() => {
+                          setSearchQuery("");
+                          setSelectedPeriod("all");
+                          setSelectedExpert("all");
+                          setSelectedPhase("all");
+                          setSelectedStatusPreset("all");
+                        }}
                         className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 rounded-xl text-xs font-bold hover:bg-purple-100 transition-colors cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
-                        پاک کردن جستجو
+                        پاک کردن فیلترها
                       </button>
                     </td>
                   </tr>
                 ) : (
-                  filteredAccounts.slice(0, 50).map(acc => (
+                  filteredAccounts.map(acc => (
                     <tr key={acc.id} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 transition-colors">
                       <td className="p-4 font-mono text-slate-500">
                         {acc.date}

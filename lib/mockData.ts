@@ -202,11 +202,17 @@ export function parseWallexCsv(): LegalAccount[] {
       ? `1400${rawDigits.slice(-7)}` 
       : `1010${String(Math.abs(hash) % 9000000 + 1000000).padStart(7, "0")}`;
 
+    const sampleHours = ["09:15", "10:30", "11:45", "13:20", "14:10", "15:40", "16:25", "17:05"];
+    const rejectionHour = sampleHours[Math.abs(hash) % sampleHours.length];
+    const rejectionUpdatedAt = rejectionReason ? `${date} - ${rejectionHour}` : undefined;
+
     accounts.push({
       id,
       nationalId,
       date,
       expert,
+      lastUpdatedBy: expert,
+      lastUpdatedAt: date,
       lastStatus,
       phase,
       profileUrl,
@@ -214,6 +220,7 @@ export function parseWallexCsv(): LegalAccount[] {
       companyName,
       signers,
       rejectionReason,
+      rejectionUpdatedAt,
       prowal,
       subscriptionType: (accounts.length % 3 === 0) ? "vip" : "standard",
       expertSignatureEmailSentDate,
@@ -276,7 +283,10 @@ export function consolidateLegalAccounts(list: LegalAccount[]): LegalAccount[] {
         lastStatus: useItemStatus ? item.lastStatus : existing.lastStatus,
         phase: (item.phase === "approved" || existing.phase === "approved") ? "approved" : (item.phase === "processing" || existing.phase === "processing") ? "processing" : "initial",
         rejectionReason: item.rejectionReason || existing.rejectionReason,
+        rejectionUpdatedAt: item.rejectionUpdatedAt || existing.rejectionUpdatedAt,
         expert: item.expert || existing.expert,
+        lastUpdatedBy: item.lastUpdatedBy || existing.lastUpdatedBy || item.expert || existing.expert,
+        lastUpdatedAt: item.lastUpdatedAt || existing.lastUpdatedAt,
         date: item.date && item.date > existing.date ? item.date : existing.date,
         callLogs: mergedLogs,
         formCompletionPercentage: Math.max(item.formCompletionPercentage || 0, existing.formCompletionPercentage || 0),

@@ -53,6 +53,18 @@ export const DEFAULT_USERS: AuthUser[] = [
     canChangePassword: true,
     mustChangePassword: true,
   },
+  {
+    username: "a.haghighat",
+    displayUsername: "A.Haghighat",
+    aliases: ["a. haghighat", "A. Haghighat", "a_haghighat", "ahaghighat"],
+    password: "wallex",
+    fullName: "امیرعلی حقیقت",
+    role: "specialist",
+    title: "کارشناس حقوقی",
+    avatarInitial: "ح",
+    canChangePassword: true,
+    mustChangePassword: true,
+  },
 
   // 2. بررسی و نظارت مدیریت (Management & Oversight - Named with password change access)
   {
@@ -185,7 +197,24 @@ export function getStoredUsers(): AuthUser[] {
     }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
+      let updated = false;
+      const merged = [...parsed];
+      for (const defUser of DEFAULT_USERS) {
+        const idx = merged.findIndex(
+          (u: AuthUser) => normalizeUsername(u.username) === normalizeUsername(defUser.username)
+        );
+        if (idx === -1) {
+          merged.push(defUser);
+          updated = true;
+        } else if (merged[idx].fullName !== defUser.fullName) {
+          merged[idx] = { ...merged[idx], fullName: defUser.fullName, avatarInitial: defUser.avatarInitial };
+          updated = true;
+        }
+      }
+      if (updated) {
+        localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(merged));
+      }
+      return merged;
     }
     localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(DEFAULT_USERS));
     return DEFAULT_USERS;
@@ -199,7 +228,16 @@ export function getCurrentUser(): AuthUser | null {
   try {
     const raw = localStorage.getItem(STORAGE_CURRENT_USER_KEY);
     if (!raw) return null;
-    return JSON.parse(raw);
+    const parsed: AuthUser = JSON.parse(raw);
+    const canonical = DEFAULT_USERS.find(
+      (d) => normalizeUsername(d.username) === normalizeUsername(parsed.username)
+    );
+    if (canonical && parsed.fullName !== canonical.fullName) {
+      const synced = { ...parsed, fullName: canonical.fullName, avatarInitial: canonical.avatarInitial };
+      localStorage.setItem(STORAGE_CURRENT_USER_KEY, JSON.stringify(synced));
+      return synced;
+    }
+    return parsed;
   } catch {
     return null;
   }

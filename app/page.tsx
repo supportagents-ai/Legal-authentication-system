@@ -13,7 +13,7 @@ import SupportAgentPanel from "@/components/SupportAgentPanel";
 import LegalRegistrationModal from "@/components/LegalRegistrationModal";
 import ChangePasswordModal from "@/components/ChangePasswordModal";
 
-const EXPERTS = ["آیگین صدیق", "غزل خدائی", "اسما فاضلی"];
+const EXPERTS = ["آیگین صدیق", "غزل خدائی", "اسما فاضلی", "امیرعلی حقیقت"];
 
 export default function Home() {
   const [currentRole, setCurrentRole] = useState<"landing" | "specialist" | "management" | "support">("landing");

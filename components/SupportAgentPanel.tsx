@@ -29,7 +29,8 @@ import {
   AlertTriangle,
   Info,
   RotateCcw,
-  Crown
+  Crown,
+  User
 } from "lucide-react";
 import { LegalAccount } from "@/lib/mockData";
 import { AuthUser } from "@/lib/auth";
@@ -128,6 +129,20 @@ export default function SupportAgentPanel({
     }
 
     return `کاربر گرامی والکس، با سلام. پرونده حقوقی شرکت «${company}» در وضعیت «${acc.lastStatus}» قرار دارد و توسط کارشناس حقوقی (${acc.expert}) در حال بررسی و تکمیل است. نتیجه بررسی به زودی از طریق پیامک به اطلاع شما خواهد رسید.`;
+  };
+
+  const parseRejectionTimestamp = (acc: LegalAccount) => {
+    if (acc.rejectionUpdatedAt) {
+      const parts = acc.rejectionUpdatedAt.split(" - ");
+      const date = parts[0]?.trim() || acc.date || "1405/03/04";
+      const time = parts[1]?.trim() || "11:30";
+      return { date, time, raw: acc.rejectionUpdatedAt };
+    }
+    return {
+      date: acc.date || "1405/03/04",
+      time: "11:30",
+      raw: `${acc.date || "1405/03/04"} - 11:30`
+    };
   };
 
   const handleCopyScript = (script: string) => {
@@ -306,11 +321,34 @@ export default function SupportAgentPanel({
                   </h4>
                 </div>
 
-                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
+                <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
                   {matchedAccount.rejectionReason ? (
-                    <p className="text-rose-900 dark:text-rose-200 font-semibold">
-                      {matchedAccount.rejectionReason}
-                    </p>
+                    <div className="space-y-3.5">
+                      <p className="text-rose-900 dark:text-rose-200 font-semibold leading-relaxed">
+                        {matchedAccount.rejectionReason}
+                      </p>
+
+                      {/* تاریخ، ساعت و نام کارشناس ثبت‌کننده آخرین تغییرات جهت اطلاع کارشناس پشتیبانی */}
+                      {(() => {
+                        const dt = parseRejectionTimestamp(matchedAccount);
+                        const lastChanger = matchedAccount.lastUpdatedBy || matchedAccount.expert || "کارشناس حقوقی";
+                        return (
+                          <div className="pt-2.5 border-t border-rose-100/80 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2 text-[11px]">
+                            <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 px-2.5 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/60 font-bold">
+                              <Clock className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                              <span>ساعت دقیق تغییرات:</span>
+                              <span className="font-mono text-xs font-black text-rose-700 dark:text-rose-200" dir="ltr">{dt.time}</span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 bg-rose-50/80 dark:bg-rose-950/40 px-3 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/50 text-[11px]">
+                              <User className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                              <span className="text-slate-600 dark:text-slate-300">ثبت آخرین تغییرات توسط:</span>
+                              <strong className="font-black text-slate-900 dark:text-white text-xs">{lastChanger}</strong>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
                   ) : matchedAccount.phase === "approved" ? (
                     <p className="text-emerald-800 dark:text-emerald-300 font-semibold">
                       تمامی اسناد، روزنامه رسمی، احراز صاحبان امضا و شماره شبای شرکتی تایید گردیده و هیچ‌گونه نقصی در پرونده وجود ندارد.
@@ -421,10 +459,29 @@ export default function SupportAgentPanel({
 
               {/* Rejection / Missing Documents Notes */}
               {detailModalAccount.rejectionReason && (
-                <div className="p-4 rounded-2xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 space-y-2">
-                  <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold text-xs">
-                    <AlertTriangle className="w-4 h-4" />
-                    <span>علت نقص مدارک و یادداشت کارشناس حقوقی جهت اعلام به کاربر:</span>
+                <div className="p-4 rounded-2xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap text-rose-700 dark:text-rose-300 font-bold text-xs">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4" />
+                      <span>علت نقص مدارک و یادداشت کارشناس حقوقی جهت اعلام به کاربر:</span>
+                    </div>
+                    {(() => {
+                      const dt = parseRejectionTimestamp(detailModalAccount);
+                      const lastChanger = detailModalAccount.lastUpdatedBy || detailModalAccount.expert || "کارشناس حقوقی";
+                      return (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 text-rose-800 dark:text-rose-200 text-[11px] font-bold border border-rose-200/80 dark:border-rose-800 shadow-2xs">
+                            <User className="w-3.5 h-3.5 text-rose-600" />
+                            <span>ثبت توسط:</span>
+                            <strong className="text-slate-900 dark:text-white font-black">{lastChanger}</strong>
+                          </div>
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 text-rose-800 dark:text-rose-200 text-[11px] font-mono font-bold border border-rose-200/80 dark:border-rose-800 shadow-2xs" dir="ltr">
+                            <Clock className="w-3.5 h-3.5 text-rose-600" />
+                            <span>{dt.time}</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <p className="text-xs sm:text-sm text-rose-900 dark:text-rose-200 font-semibold leading-relaxed">
                     {detailModalAccount.rejectionReason}

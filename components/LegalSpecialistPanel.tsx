@@ -47,7 +47,7 @@ interface LegalSpecialistPanelProps {
   onLogout?: () => void;
 }
 
-const EXPERTS = ["آیگین صدیق", "غزل خدائی", "اسما فاضلی"];
+const EXPERTS = ["آیگین صدیق", "غزل خدائی", "اسما فاضلی", "امیرعلی حقیقت"];
 
 export default function LegalSpecialistPanel({
   accounts,
@@ -126,12 +126,20 @@ export default function LegalSpecialistPanel({
       updatedCallLogs = [newLog, ...updatedCallLogs];
     }
 
+    const nowTime = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const finalRejectionUpdatedAt = quickReason.trim()
+      ? (quickUpdateAccount.rejectionReason !== quickReason.trim()
+          ? `${today} - ${nowTime}`
+          : (quickUpdateAccount.rejectionUpdatedAt || `${today} - ${nowTime}`))
+      : undefined;
+
     const updatedAccount: LegalAccount = {
       ...quickUpdateAccount,
       lastStatus: quickStatus,
       prowal: quickProwal.trim(),
       phase: quickPhase,
       rejectionReason: quickReason.trim(),
+      rejectionUpdatedAt: finalRejectionUpdatedAt,
       expert: currentExp,
       lastUpdatedBy: currentExp,
       lastUpdatedAt: today,
@@ -492,28 +500,28 @@ export default function LegalSpecialistPanel({
 
       {/* KPI Stats Ribbon */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+        <div className="bg-blue-50/70 dark:bg-blue-950/30 p-4 rounded-xl border border-blue-200/80 dark:border-blue-900/60 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs text-slate-400 font-medium">کل پرونده‌های ثبت شده</p>
-            <p className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">{stats.total}</p>
+            <p className="text-xs text-blue-700/80 dark:text-blue-300/80 font-medium">کل پرونده‌های ثبت شده</p>
+            <p className="text-xl font-extrabold text-blue-700 dark:text-blue-300 mt-0.5">{stats.total}</p>
           </div>
-          <Building2 className="w-7 h-7 text-blue-500/40" />
+          <Building2 className="w-7 h-7 text-blue-500/50" />
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+        <div className="bg-purple-50/70 dark:bg-purple-950/30 p-4 rounded-xl border border-purple-200/80 dark:border-purple-900/60 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs text-slate-400 font-medium">در مرحله تایید و پیگیری</p>
+            <p className="text-xs text-purple-700/80 dark:text-purple-300/80 font-medium">در مرحله تایید و پیگیری</p>
             <p className="text-xl font-extrabold text-purple-600 dark:text-purple-400 mt-0.5">{stats.processingCount}</p>
           </div>
-          <Clock className="w-7 h-7 text-purple-500/40" />
+          <Clock className="w-7 h-7 text-purple-500/50" />
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+        <div className="bg-emerald-50/70 dark:bg-emerald-950/30 p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs text-slate-400 font-medium">تایید نهایی شده (سبز)</p>
+            <p className="text-xs text-emerald-700/80 dark:text-emerald-300/80 font-medium">تایید نهایی شده (سبز)</p>
             <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{stats.approvedCount}</p>
           </div>
-          <CheckCircle2 className="w-7 h-7 text-emerald-500/40" />
+          <CheckCircle2 className="w-7 h-7 text-emerald-500/50" />
         </div>
       </div>
 
@@ -924,6 +932,7 @@ export default function LegalSpecialistPanel({
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
                     >
                       <option value="در پرروال ثبت شد">در پرروال ثبت شد</option>
+                      <option value="برگشت از پرووال">برگشت از پرووال</option>
                       <option value="ارسال ایمیل برای کاربر">ارسال ایمیل برای کاربر</option>
                       <option value="سطح2-ارسال برای خانم اسدی">سطح2-ارسال برای خانم اسدی</option>
                       <option value="ارسال قرارداد نهایی برای کاربر">ارسال قرارداد نهایی برای کاربر</option>

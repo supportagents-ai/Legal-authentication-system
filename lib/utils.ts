@@ -90,17 +90,36 @@ export function parseShamsiToGregorianDate(shamsiStr: string): Date | null {
   return shamsiToGregorian(y, m, d);
 }
 
+function normalizeShamsiDateParts(dateStr: string): string {
+  const ascii = dateStr
+    .replace(/[۰٠]/g, "0")
+    .replace(/[۱١]/g, "1")
+    .replace(/[۲٢]/g, "2")
+    .replace(/[۳٣]/g, "3")
+    .replace(/[۴٤]/g, "4")
+    .replace(/[۵٥]/g, "5")
+    .replace(/[۶٦]/g, "6")
+    .replace(/[۷٧]/g, "7")
+    .replace(/[۸٨]/g, "8")
+    .replace(/[۹٩]/g, "9")
+    .replace(/[.\-]/g, "/")
+    .trim();
+  const parts = ascii.split("/");
+  if (parts.length !== 3) return ascii;
+  return `${parts[0].padStart(4, "0")}/${parts[1].padStart(2, "0")}/${parts[2].padStart(2, "0")}`;
+}
+
 // Verify if a Shamsi record date falls into the desired quick filter range
 export function isShamsiDateInPeriod(
   shamsiStr: string,
   period: "all" | "today" | "week" | "month" | "year",
   todayShamsi: string
 ): boolean {
-  if (!shamsiStr) return false;
   if (period === "all") return true;
+  if (!shamsiStr) return false;
 
-  const cleanAcc = shamsiStr.replace(/[.\-]/g, '/').trim();
-  const cleanToday = todayShamsi.replace(/[.\-]/g, '/').trim();
+  const cleanAcc = normalizeShamsiDateParts(shamsiStr);
+  const cleanToday = normalizeShamsiDateParts(todayShamsi);
 
   if (period === "today") {
     return cleanAcc === cleanToday;
