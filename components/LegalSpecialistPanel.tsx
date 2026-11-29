@@ -938,6 +938,7 @@ export default function LegalSpecialistPanel({
                       <option value="ارسال قرارداد نهایی برای کاربر">ارسال قرارداد نهایی برای کاربر</option>
                       <option value="در انتظار تکمیل توسط کاربر">در انتظار تکمیل توسط کاربر</option>
                       <option value="سطح2-نیاز به ارسال مجدد قرارداد با وضوح بالا">سطح2-نیاز به ارسال مجدد قرارداد با وضوح بالا</option>
+                      <option value="انصراف از ثبت نام">انصراف از ثبت نام</option>
                       <option value="تایید نهایی (سطح پیشرفته)">تایید نهایی (سطح پیشرفته)</option>
                     </select>
                   </div>

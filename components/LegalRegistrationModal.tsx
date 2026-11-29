@@ -119,7 +119,8 @@ const STATUS_PRESETS = [
   "سطح2-ارسال برای خانم اسدی",
   "ارسال قرارداد نهایی برای کاربر",
   "در انتظار تکمیل توسط کاربر",
-  "سطح2-نیاز به ارسال مجدد قرارداد با وضوح بالا"
+  "سطح2-نیاز به ارسال مجدد قرارداد با وضوح بالا",
+  "انصراف از ثبت نام"
 ];
 
 const CALL_OUTCOMES = [
@@ -584,9 +585,6 @@ export default function LegalRegistrationModal({
                   {currentUser?.fullName ? `کارشناس فعال: ${currentUser.fullName}` : "دسترسی کارشناس حقوقی"}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                ورود و ویرایش کامل مشخصات شرکتی، روزنامه رسمی، صاحبان امضا و وضعیت احراز هویت والکس
-              </p>
             </div>
           </div>
 
@@ -1048,22 +1046,23 @@ export default function LegalRegistrationModal({
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    وضعیت پرونده
+                <div className="sm:col-span-2 lg:col-span-2 p-4 bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-2xl space-y-2 shadow-2xs">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>وضعیت پرونده</span>
                   </label>
                   <select
                     value={lastStatus}
                     onChange={e => {
                       const newStatus = e.target.value;
                       setLastStatus(newStatus);
-                      if (newStatus === "در انتظار تکمیل توسط کاربر") {
+                      if (newStatus === "در انتظار تکمیل توسط کاربر" || newStatus === "انصراف از ثبت نام") {
                         setPhase("initial");
                       } else {
                         setPhase("processing");
                       }
                     }}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 cursor-pointer font-bold"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 cursor-pointer font-bold"
                   >
                     {STATUS_PRESETS.map(status => (
                       <option key={status} value={status}>
