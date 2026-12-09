@@ -64,6 +64,7 @@ export default function LegalSpecialistPanel({
   const [filterPhase, setFilterPhase] = useState<StatusPhase | "all">("all");
   const [filterTime, setFilterTime] = useState<"all" | "today" | "week" | "month" | "year">("all");
   const [filterCompletion, setFilterCompletion] = useState<"all" | "incomplete" | "complete">("all");
+  const [filterSubscription, setFilterSubscription] = useState<"all" | "vip" | "standard">("all");
   const [sortBy, setSortBy] = useState<"date" | "company" | "status" | "completion">("date");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
@@ -84,7 +85,6 @@ export default function LegalSpecialistPanel({
   // State for recently registered accounts in this session (automatically visible in table)
   const [recentlyRegisteredIds, setRecentlyRegisteredIds] = useState<string[]>([]);
   const [saveToast, setSaveToast] = useState<string | null>(null);
-  const [rejectionModalAccount, setRejectionModalAccount] = useState<LegalAccount | null>(null);
 
   // Quick Status & Call Update modal states
   const [quickUpdateAccount, setQuickUpdateAccount] = useState<LegalAccount | null>(null);
@@ -343,7 +343,7 @@ export default function LegalSpecialistPanel({
         const accNat = (acc.nationalId || "");
         const accCompany = normalizePersianSearchText(acc.companyName || "");
 
-        const matchesLink = accLink.includes(cleanQuery) || cleanQuery.includes(accLink);
+        const matchesLink = Boolean(accLink) && (accLink.includes(cleanQuery) || cleanQuery.includes(accLink));
         const matchesCompany = accCompany.includes(normQ);
         const matchesId = accId === cleanQuery || accId.includes(cleanQuery) || (extractedDigits.length >= 2 && accId.includes(extractedDigits));
         const matchesNat = accNat.includes(cleanQuery) || (extractedDigits.length >= 4 && accNat.includes(extractedDigits));
@@ -360,7 +360,8 @@ export default function LegalSpecialistPanel({
           acc.prowal,
           acc.registrationNumber,
           acc.companyPhone,
-          acc.date
+          acc.date,
+          acc.subscriptionType === "vip" ? "vip ویژه" : "standard عادی"
         ].filter(Boolean).join(" ");
         const normalizedRecord = normalizePersianSearchText(searchableRaw);
         const matchesAllTerms = searchTerms.length > 0 && searchTerms.every(term => normalizedRecord.includes(term));
@@ -372,6 +373,9 @@ export default function LegalSpecialistPanel({
       const matchesExpert = filterExpert === "" || acc.expert === filterExpert;
       const matchesPhase = filterPhase === "all" || acc.phase === filterPhase;
       const matchesTime = isShamsiDateInPeriod(acc.date, filterTime, today);
+      const matchesSubscription =
+        filterSubscription === "all" ||
+        (acc.subscriptionType || "standard") === filterSubscription;
 
       let matchesCompletion = true;
       const comp = acc.formCompletionPercentage || 0;
@@ -381,7 +385,7 @@ export default function LegalSpecialistPanel({
         matchesCompletion = comp >= 70;
       }
 
-      return matchesExpert && matchesPhase && matchesTime && matchesCompletion;
+      return matchesExpert && matchesPhase && matchesTime && matchesCompletion && matchesSubscription;
     }).sort((a, b) => {
       // Prioritize recently registered accounts at top
       const aRecent = recentlyRegisteredIds.includes(a.id);
@@ -401,7 +405,7 @@ export default function LegalSpecialistPanel({
       }
       return sortOrder === "asc" ? comparison : -comparison;
     });
-  }, [accounts, search, filterExpert, filterPhase, filterTime, filterCompletion, sortBy, sortOrder, recentlyRegisteredIds]);
+  }, [accounts, search, filterExpert, filterPhase, filterTime, filterCompletion, filterSubscription, sortBy, sortOrder, recentlyRegisteredIds]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -598,6 +602,24 @@ export default function LegalSpecialistPanel({
             </select>
           </div>
 
+          {/* Subscription / VIP Filter */}
+          <div className={`flex items-center gap-1.5 px-3 h-11 rounded-xl border cursor-pointer transition-colors ${
+            filterSubscription === "vip"
+              ? "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800"
+              : "bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800"
+          }`}>
+            <Crown className={`w-4 h-4 flex-shrink-0 ${filterSubscription === "vip" ? "text-amber-600 dark:text-amber-400" : "text-slate-400"}`} />
+            <select
+              value={filterSubscription}
+              onChange={e => setFilterSubscription(e.target.value as "all" | "vip" | "standard")}
+              className="bg-transparent text-xs text-slate-800 dark:text-slate-200 font-medium focus:outline-none cursor-pointer h-full"
+            >
+              <option value="all">همه اشتراک‌ها</option>
+              <option value="vip">شرکت‌های ویژه VIP</option>
+              <option value="standard">عادی استاندارد</option>
+            </select>
+          </div>
+
           {/* Export Button */}
           <button
             onClick={handleExportCSV}
@@ -609,7 +631,7 @@ export default function LegalSpecialistPanel({
           </button>
 
           {/* Reset Filters */}
-          {(search || filterExpert || filterPhase !== "all" || filterTime !== "all" || filterCompletion !== "all") && (
+          {(search || filterExpert || filterPhase !== "all" || filterTime !== "all" || filterCompletion !== "all" || filterSubscription !== "all") && (
             <button
               onClick={() => {
                 setSearch("");
@@ -617,6 +639,7 @@ export default function LegalSpecialistPanel({
                 setFilterPhase("all");
                 setFilterTime("all");
                 setFilterCompletion("all");
+                setFilterSubscription("all");
               }}
               className="text-xs text-red-600 hover:text-red-700 font-bold flex items-center gap-1 cursor-pointer h-11 px-2"
             >
@@ -681,6 +704,7 @@ export default function LegalSpecialistPanel({
                             setFilterPhase("all");
                             setFilterTime("all");
                             setFilterCompletion("all");
+                            setFilterSubscription("all");
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
                         >
@@ -722,6 +746,12 @@ export default function LegalSpecialistPanel({
                           <div className="space-y-1">
                             <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
                               <span>{acc.companyName || "نام شرکت"}</span>
+                              {acc.subscriptionType === "vip" && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 inline-flex items-center gap-1 shrink-0 shadow-2xs">
+                                  <Crown className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                                  <span>ویژه VIP</span>
+                                </span>
+                              )}
                               {acc.prowal && (
                                 <span className="text-[10px] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-mono px-1.5 py-0.5 rounded font-bold">
                                   پرووال: {acc.prowal}
@@ -738,52 +768,12 @@ export default function LegalSpecialistPanel({
                           </div>
                         </td>
 
-                        {/* Last Status & Latest Follow-up Note */}
+                        {/* Last Status */}
                         <td className="px-4 py-3.5">
                           <div className="space-y-1">
                             <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${badgeColor}`}>
                               {acc.lastStatus}
                             </span>
-                            {acc.rejectionReason && (() => {
-                              const isLong = acc.rejectionReason.length > 25;
-                              const previewText = isLong
-                                ? acc.rejectionReason.slice(0, 24).trim() + "..."
-                                : acc.rejectionReason;
-                              return (
-                                <div className="flex items-center gap-1.5 text-xs text-rose-700 dark:text-rose-400 flex-wrap">
-                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-                                  <span className="font-semibold">
-                                    علت رد: {previewText}
-                                  </span>
-                                  {isLong && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setRejectionModalAccount(acc)}
-                                      className="px-2 py-0.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-lg text-[10px] font-bold cursor-pointer transition-colors shrink-0"
-                                      title="مشاهده متن کامل علت نقص در پنجره"
-                                    >
-                                      بیشتر
-                                    </button>
-                                  )}
-                                  {acc.rejectionUpdatedAt && (
-                                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mr-1.5 font-mono">
-                                      ({acc.rejectionUpdatedAt})
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })()}
-                            {acc.callLogs && acc.callLogs.length > 0 && (
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 bg-slate-50 dark:bg-slate-850 px-2 py-0.5 rounded border border-slate-200/60 dark:border-slate-800 max-w-[260px]" title={`${acc.callLogs[0].status}: ${acc.callLogs[0].result} (${acc.callLogs[0].date})`}>
-                                <PhoneCall className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                <span className="truncate">
-                                  {acc.callLogs[0].result || acc.callLogs[0].status}
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                                  {acc.callLogs[0].date}
-                                </span>
-                              </div>
-                            )}
                           </div>
                         </td>
 
@@ -982,14 +972,15 @@ export default function LegalSpecialistPanel({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    دلیل عدم تایید / توضیحات تکمیلی
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
+                    <span>دلیل عدم تایید / توضیحات تکمیلی</span>
+                    <span className="text-[10px] font-normal text-slate-400">هر خط به عنوان یک مورد ثبت می‌شود</span>
                   </label>
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={quickReason}
                     onChange={e => setQuickReason(e.target.value)}
-                    placeholder="توضیحات پرونده، نقص مدارک یا نیازمندی‌ها..."
+                    placeholder="هر مورد عدم تایید مدارک را در یک خط مجزا بنویسید..."
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500 resize-none"
                   />
                 </div>
@@ -1162,80 +1153,6 @@ export default function LegalSpecialistPanel({
           </motion.div>
         )}
       </AnimatePresence>
-      {/* Rejection Details Modal ("پنجره مشاهده کامل علت عدم تایید مدارک") */}
-      {rejectionModalAccount && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
-          <div 
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150 text-right"
-            dir="rtl"
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-inner">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                    علت عدم تایید مدارک
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-bold">
-                    {rejectionModalAccount.companyName}
-                    {rejectionModalAccount.nationalId && (
-                      <span className="font-mono text-[11px] mr-1.5 opacity-80" dir="ltr">({rejectionModalAccount.nationalId})</span>
-                    )}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRejectionModalAccount(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
-                title="بستن پنجره"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="space-y-3">
-              <div className="p-4 bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 rounded-2xl">
-                <span className="text-[11px] font-bold text-rose-800 dark:text-rose-300 block mb-1.5">
-                  متن کامل توضیحات و نواقص ثبت‌شده:
-                </span>
-                <p className="text-xs sm:text-sm font-semibold text-rose-950 dark:text-rose-100 leading-relaxed whitespace-pre-wrap break-words">
-                  {rejectionModalAccount.rejectionReason}
-                </p>
-              </div>
-
-              {/* Meta details: Date, Expert */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 block mb-0.5">کارشناس حقوقی مسئول:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{rejectionModalAccount.expert}</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 block mb-0.5">تاریخ و ساعت ثبت نقص:</span>
-                  <span className="font-bold font-mono text-slate-800 dark:text-slate-200" dir="ltr">
-                    {rejectionModalAccount.rejectionUpdatedAt || rejectionModalAccount.date}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setRejectionModalAccount(null)}
-                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
-              >
-                بستن
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

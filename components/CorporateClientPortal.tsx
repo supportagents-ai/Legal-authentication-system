@@ -16,6 +16,7 @@ import {
   Crown
 } from "lucide-react";
 import { LegalAccount } from "@/lib/mockData";
+import { parseRejectionItems } from "@/lib/utils";
 
 interface CorporateClientPortalProps {
   accounts: LegalAccount[];
@@ -181,7 +182,16 @@ export default function CorporateClientPortal({
                   <AlertCircle className="w-3.5 h-3.5" />
                   <span>پیام کارشناس حقوقی والکس جهت تکمیل مدارک:</span>
                 </p>
-                <p className="mt-1">{selectedAccount.rejectionReason}</p>
+                <ul className="mt-2 space-y-1.5">
+                  {parseRejectionItems(selectedAccount.rejectionReason).map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="w-4.5 h-4.5 rounded bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

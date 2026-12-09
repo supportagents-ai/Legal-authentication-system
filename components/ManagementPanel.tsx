@@ -31,7 +31,7 @@ import {
   X
 } from "lucide-react";
 import { LegalAccount, StatusPhase } from "@/lib/mockData";
-import { isShamsiDateInPeriod, getTodayShamsiString, normalizePersianSearchText } from "@/lib/utils";
+import { isShamsiDateInPeriod, getTodayShamsiString, normalizePersianSearchText, parseRejectionItems } from "@/lib/utils";
 import { AuthUser } from "@/lib/auth";
 
 interface ManagementPanelProps {
@@ -1123,16 +1123,18 @@ export default function ManagementPanel({
 
                       <td className="p-4 max-w-[260px] align-top">
                         {acc.rejectionReason ? (() => {
-                          const isLong = acc.rejectionReason.length > 25;
-                          const previewText = isLong
-                            ? acc.rejectionReason.slice(0, 24).trim() + "..."
-                            : acc.rejectionReason;
+                          const items = parseRejectionItems(acc.rejectionReason);
+                          const firstItem = items[0] || acc.rejectionReason;
+                          const isLong = items.length > 1 || firstItem.length > 25;
+                          const previewText = firstItem.length > 25
+                            ? firstItem.slice(0, 24).trim() + "..."
+                            : firstItem;
                           return (
                             <div className="space-y-1">
                               <div className="flex items-center gap-1.5 text-xs flex-wrap">
                                 <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                                 <span className="font-semibold text-rose-800 dark:text-rose-300">
-                                  {previewText}
+                                  {items.length > 1 ? `(${items.length} مورد) ` : ""}{previewText}
                                 </span>
                                 {isLong && (
                                   <button
@@ -1209,12 +1211,19 @@ export default function ManagementPanel({
             {/* Modal Content */}
             <div className="space-y-3">
               <div className="p-4 bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 rounded-2xl">
-                <span className="text-[11px] font-bold text-rose-800 dark:text-rose-300 block mb-1.5">
-                  متن کامل توضیحات و نواقص ثبت‌شده:
+                <span className="text-[11px] font-bold text-rose-800 dark:text-rose-300 block mb-2">
+                  موارد ثبت‌شده عدم تایید و توضیحات ({parseRejectionItems(reasonModalAccount.rejectionReason).length} مورد):
                 </span>
-                <p className="text-xs sm:text-sm font-semibold text-rose-950 dark:text-rose-100 leading-relaxed whitespace-pre-wrap break-words">
-                  {reasonModalAccount.rejectionReason}
-                </p>
+                <ul className="space-y-2">
+                  {parseRejectionItems(reasonModalAccount.rejectionReason).map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2 text-xs sm:text-sm font-semibold text-rose-950 dark:text-rose-100 leading-relaxed">
+                      <span className="w-5 h-5 rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-mono font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                      <span className="break-words">{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
               {/* Meta details: Date, Expert */}

@@ -33,6 +33,7 @@ import {
   User
 } from "lucide-react";
 import { LegalAccount } from "@/lib/mockData";
+import { parseRejectionItems, normalizePersianSearchText } from "@/lib/utils";
 import { AuthUser } from "@/lib/auth";
 
 interface SupportAgentPanelProps {
@@ -69,22 +70,33 @@ export default function SupportAgentPanel({
       .trim();
   };
 
-  // Find matching accounts based on company National ID, fallback UID, or user link (profileUrl)
+  // Find matching accounts based on company name, admin link (profileUrl), national ID, or UID
   const matchingAccounts = useMemo(() => {
     if (!searchedId) return [];
-    const textQuery = searchedId.toLowerCase().trim();
+    const textQuery = searchedId.toLowerCase().trim().replace(/\/+$/, "");
+    const normQuery = normalizePersianSearchText(searchedId);
+    const searchTerms = normQuery ? normQuery.split(/\s+/).filter(Boolean) : [];
     const rawClean = normalizeDigits(searchedId).replace(/\D/g, "");
 
     return accounts.filter(acc => {
       const accNat = normalizeDigits(acc.nationalId || "").replace(/\D/g, "");
       const accUid = normalizeDigits(acc.id || "").replace(/\D/g, "");
-      const accLink = (acc.profileUrl || "").toLowerCase();
-      const accCompany = (acc.companyName || "").toLowerCase();
+      const accLink = (acc.profileUrl || "").toLowerCase().trim().replace(/\/+$/, "");
+      const accCompany = normalizePersianSearchText(acc.companyName || "");
 
-      const matchesLink = accLink.includes(textQuery) || textQuery.includes(accLink);
-      const matchesCompany = accCompany.includes(textQuery);
-      const matchesNat = rawClean ? (accNat === rawClean || accNat.includes(rawClean)) : false;
-      const matchesUid = rawClean ? accUid === rawClean : false;
+      const matchesLink = Boolean(accLink) && (
+        accLink.includes(textQuery) ||
+        textQuery.includes(accLink) ||
+        (rawClean.length >= 4 && accLink.includes(rawClean))
+      );
+      const matchesCompany = Boolean(accCompany) && (
+        accCompany.includes(normQuery) ||
+        (searchTerms.length > 0 && searchTerms.every(term => accCompany.includes(term)))
+      );
+      const matchesNat = Boolean(accNat) && rawClean.length >= 3 && (
+        accNat === rawClean || accNat.includes(rawClean)
+      );
+      const matchesUid = Boolean(accUid) && Boolean(rawClean) && accUid === rawClean;
 
       return matchesLink || matchesCompany || matchesNat || matchesUid;
     });
@@ -125,7 +137,11 @@ export default function SupportAgentPanel({
     }
 
     if (acc.rejectionReason) {
-      return `کاربر گرامی والکس، با سلام. وضعیت پرونده حقوقی شرکت «${company}» توسط کارشناس حقوقی بررسی گردیده است. طبق یادداشت کارشناس: «${acc.rejectionReason}». خواهشمند است نسبت به رفع این موارد و ارسال مجدد مدارک اصلاح‌شده اقدام فرمایید تا فرآیند فعال‌سازی حساب تکمیل گردد.`;
+      const items = parseRejectionItems(acc.rejectionReason);
+      const formattedReason = items.length > 1
+        ? items.map((item, idx) => `${idx + 1}) ${item}`).join(" - ")
+        : (items[0] || acc.rejectionReason);
+      return `کاربر گرامی والکس، با سلام. وضعیت پرونده حقوقی شرکت «${company}» توسط کارشناس حقوقی بررسی گردیده است. طبق یادداشت کارشناس: «${formattedReason}». خواهشمند است نسبت به رفع این موارد و ارسال مجدد مدارک اصلاح‌شده اقدام فرمایید تا فرآیند فعال‌سازی حساب تکمیل گردد.`;
     }
 
     return `کاربر گرامی والکس، با سلام. پرونده حقوقی شرکت «${company}» در وضعیت «${acc.lastStatus}» قرار دارد و توسط کارشناس حقوقی (${acc.expert}) در حال بررسی و تکمیل است. نتیجه بررسی به زودی از طریق پیامک به اطلاع شما خواهد رسید.`;
@@ -224,7 +240,7 @@ export default function SupportAgentPanel({
               <Search className="w-5 h-5 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="جستجو با لینک کاربر یا ID"
+                placeholder="جستجو با نام شرکت، لینک ادمین یا شناسه ملی..."
                 value={nationalIdInput}
                 onChange={e => setNationalIdInput(e.target.value)}
                 onKeyDown={e => e.key === "Enter" && handleSearch()}
@@ -288,8 +304,10 @@ export default function SupportAgentPanel({
                         : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
                     }`}
                   >
-                    <span>{acc.companyName}</span>
-                    <span className="font-mono text-[11px] opacity-80" dir="ltr">({acc.nationalId})</span>
+                    <span>{acc.companyName || "---"}</span>
+                    {(acc.nationalId || acc.id) && (
+                      <span className="font-mono text-[11px] opacity-80" dir="ltr">({acc.nationalId || acc.id})</span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -324,9 +342,16 @@ export default function SupportAgentPanel({
                 <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
                   {matchedAccount.rejectionReason ? (
                     <div className="space-y-3.5">
-                      <p className="text-rose-900 dark:text-rose-200 font-semibold leading-relaxed">
-                        {matchedAccount.rejectionReason}
-                      </p>
+                      <ul className="space-y-2">
+                        {parseRejectionItems(matchedAccount.rejectionReason).map((item, idx) => (
+                          <li key={idx} className="flex items-start gap-2 text-rose-900 dark:text-rose-200 font-semibold leading-relaxed">
+                            <span className="w-5 h-5 rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-mono font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                              {idx + 1}
+                            </span>
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
 
                       {/* تاریخ، ساعت و نام کارشناس ثبت‌کننده آخرین تغییرات جهت اطلاع کارشناس پشتیبانی */}
                       {(() => {
@@ -334,7 +359,11 @@ export default function SupportAgentPanel({
                         const lastChanger = matchedAccount.lastUpdatedBy || matchedAccount.expert || "کارشناس حقوقی";
                         return (
                           <div className="pt-2.5 border-t border-rose-100/80 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2 text-[11px]">
-                            <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 px-2.5 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/60 font-bold">
+                            <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 px-2.5 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/60 font-bold flex-wrap">
+                              <Calendar className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                              <span>تاریخ تغییرات:</span>
+                              <span className="font-mono text-xs font-black text-rose-700 dark:text-rose-200" dir="ltr">{dt.date}</span>
+                              <span className="text-rose-300 dark:text-rose-800 mx-0.5">|</span>
                               <Clock className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                               <span>ساعت دقیق تغییرات:</span>
                               <span className="font-mono text-xs font-black text-rose-700 dark:text-rose-200" dir="ltr">{dt.time}</span>
@@ -366,10 +395,10 @@ export default function SupportAgentPanel({
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 text-center space-y-3">
               <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                هیچ حساب حقوقی با شناسه ملی «{searchedId}» یافت نشد
+                هیچ حساب حقوقی با مشخصات «{searchedId}» یافت نشد
               </h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-                لطفاً صحت شناسه ملی ۱۱ رقمی اعلام‌شده توسط کاربر را مجدداً بررسی فرمایید.
+                لطفاً نام شرکت، لینک ادمین یا شناسه ملی ۱۱ رقمی اعلام‌شده را مجدداً بررسی فرمایید.
               </p>
               <button
                 onClick={handleClearSearch}
@@ -475,17 +504,31 @@ export default function SupportAgentPanel({
                             <span>ثبت توسط:</span>
                             <strong className="text-slate-900 dark:text-white font-black">{lastChanger}</strong>
                           </div>
-                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 text-rose-800 dark:text-rose-200 text-[11px] font-mono font-bold border border-rose-200/80 dark:border-rose-800 shadow-2xs" dir="ltr">
-                            <Clock className="w-3.5 h-3.5 text-rose-600" />
-                            <span>{dt.time}</span>
+                          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 text-rose-800 dark:text-rose-200 text-[11px] font-mono font-bold border border-rose-200/80 dark:border-rose-800 shadow-2xs" dir="ltr">
+                            <span className="flex items-center gap-1 text-rose-700 dark:text-rose-300">
+                              <Clock className="w-3.5 h-3.5 text-rose-600" />
+                              {dt.time}
+                            </span>
+                            <span className="text-rose-200 dark:text-rose-800">|</span>
+                            <span className="flex items-center gap-1 text-rose-700 dark:text-rose-300">
+                              <Calendar className="w-3.5 h-3.5 text-rose-600" />
+                              {dt.date}
+                            </span>
                           </div>
                         </div>
                       );
                     })()}
                   </div>
-                  <p className="text-xs sm:text-sm text-rose-900 dark:text-rose-200 font-semibold leading-relaxed">
-                    {detailModalAccount.rejectionReason}
-                  </p>
+                  <ul className="space-y-1.5">
+                    {parseRejectionItems(detailModalAccount.rejectionReason).map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs sm:text-sm text-rose-900 dark:text-rose-200 font-semibold leading-relaxed">
+                        <span className="w-5 h-5 rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-mono font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                          {idx + 1}
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
 

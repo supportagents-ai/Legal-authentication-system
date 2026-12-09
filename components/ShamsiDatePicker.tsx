@@ -19,6 +19,7 @@ interface ShamsiDatePickerProps {
   placeholder?: string;
   className?: string;
   required?: boolean;
+  hasError?: boolean;
 }
 
 const SHAMSI_MONTHS = [
@@ -45,6 +46,7 @@ export default function ShamsiDatePicker({
   placeholder = "",
   className = "",
   required = false,
+  hasError = false,
 }: ShamsiDatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -174,7 +176,11 @@ export default function ShamsiDatePicker({
       {/* Clickable Readonly Input Button */}
       <div 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500 rounded-xl text-xs flex items-center justify-between gap-2 cursor-pointer shadow-2xs transition-all group select-none min-h-[38px]"
+        className={`w-full px-3 py-2 bg-white dark:bg-slate-900 border ${
+          hasError
+            ? "border-rose-500 ring-2 ring-rose-500/20"
+            : "border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500"
+        } rounded-xl text-xs flex items-center justify-between gap-2 cursor-pointer shadow-2xs transition-all group select-none min-h-[38px]`}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <div className="w-6 h-6 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">

@@ -32,7 +32,7 @@ import {
   User
 } from "lucide-react";
 import { LegalAccount, CallLog, StatusPhase, UploadedDocument, SignatoryMember } from "@/lib/mockData";
-import { getTodayShamsiString, normalizePersianSearchText, getCurrentTimeString } from "@/lib/utils";
+import { getTodayShamsiString, normalizePersianSearchText, getCurrentTimeString, parseRejectionItems, formatRejectionItems } from "@/lib/utils";
 import { AuthUser } from "@/lib/auth";
 import ShamsiDatePicker from "./ShamsiDatePicker";
 
@@ -103,11 +103,12 @@ interface LegalRegistrationModalProps {
 
 const COMPANY_TYPES = [
   "سهامی خاص",
-  "با مسئولیت محدود",
   "سهامی عام",
+  "با مسئولیت محدود",
   "تضامنی",
   "دانش‌بنیان",
   "تعاونی",
+  "نسبی",
   "موسسه غیرتجاری",
   "سایر"
 ];
@@ -149,6 +150,8 @@ export default function LegalRegistrationModal({
   // Tabs: 1 = Basic/Registry, 2 = Status & Evaluation, 3 = Signers & Admin, 4 = Gazette & Banking, 5 = Call Logs
   const [activeTab, setActiveTab] = useState<number>(1);
   const [validationError, setValidationError] = useState<string>("");
+  const [validationSeverity, setValidationSeverity] = useState<"error" | "warning">("error");
+  const [showFieldErrors, setShowFieldErrors] = useState<boolean>(false);
 
   // Form Fields - Basic
   const [id, setId] = useState("");
@@ -172,7 +175,7 @@ export default function LegalRegistrationModal({
     setId(acc.id);
     setCompanyName(acc.companyName || "");
     setSubscriptionType(acc.subscriptionType || "standard");
-    setCompanyType(acc.companyType || COMPANY_TYPES[0]);
+    setCompanyType(acc.companyType || "");
     setNationalId(acc.nationalId || "");
     setRegistrationNumber(acc.registrationNumber || "");
     setEconomicCode(acc.economicCode || "");
@@ -185,14 +188,20 @@ export default function LegalRegistrationModal({
     setDate(acc.date || date);
     setLastStatus(acc.lastStatus || STATUS_PRESETS[0]);
     setPhase(acc.phase || "initial");
-    setRejectionReason(acc.rejectionReason || "");
+    setRejectionItems(parseRejectionItems(acc.rejectionReason));
+    setNewRejectionItem("");
+    const loadToday = getTodayShamsiString() || "1405/03/04";
+    const loadNowTime = getCurrentTimeString();
+    setHasManualRejectionDate(false);
+    setHasManualRejectionTime(false);
+    setHasAutoTimestampTrigger(!acc.rejectionUpdatedAt);
     if (acc.rejectionUpdatedAt) {
       const parts = acc.rejectionUpdatedAt.split(" - ");
-      setRejectionDate(parts[0] || "");
-      setRejectionTime(parts[1] || "");
+      setRejectionDate(parts[0] || loadToday);
+      setRejectionTime(parts[1] || loadNowTime);
     } else {
-      setRejectionDate("");
-      setRejectionTime("");
+      setRejectionDate(loadToday);
+      setRejectionTime(loadNowTime);
     }
     setProfileUrl(acc.profileUrl || "");
     setSigners(acc.signers || "");
@@ -202,7 +211,7 @@ export default function LegalRegistrationModal({
     setCallLogs(acc.callLogs ? [...acc.callLogs] : []);
   };
   const [subscriptionType, setSubscriptionType] = useState<'vip' | 'standard'>("standard");
-  const [companyType, setCompanyType] = useState(COMPANY_TYPES[0]);
+  const [companyType, setCompanyType] = useState("");
   const [registrationNumber, setRegistrationNumber] = useState("");
   const [economicCode, setEconomicCode] = useState("");
   const [registrationDate, setRegistrationDate] = useState("");
@@ -216,9 +225,13 @@ export default function LegalRegistrationModal({
   const [date, setDate] = useState("1405/03/04");
   const [lastStatus, setLastStatus] = useState(STATUS_PRESETS[0]);
   const [phase, setPhase] = useState<StatusPhase>("initial");
-  const [rejectionReason, setRejectionReason] = useState("");
+  const [rejectionItems, setRejectionItems] = useState<string[]>([]);
+  const [newRejectionItem, setNewRejectionItem] = useState("");
   const [rejectionDate, setRejectionDate] = useState("");
   const [rejectionTime, setRejectionTime] = useState("");
+  const [hasManualRejectionDate, setHasManualRejectionDate] = useState(false);
+  const [hasManualRejectionTime, setHasManualRejectionTime] = useState(false);
+  const [hasAutoTimestampTrigger, setHasAutoTimestampTrigger] = useState(false);
   const [profileUrl, setProfileUrl] = useState("");
 
   // Signers & Governance
@@ -266,14 +279,19 @@ export default function LegalRegistrationModal({
     if (!isOpen) return;
 
     const today = getTodayShamsiString() || "1405/03/04";
+    const nowTime = getCurrentTimeString();
     setValidationError("");
+    setValidationSeverity("error");
+    setShowFieldErrors(false);
     setActiveTab(1);
+    setHasManualRejectionDate(false);
+    setHasManualRejectionTime(false);
 
     if (initialAccount) {
       setId(initialAccount.id || "");
       setCompanyName(initialAccount.companyName || "");
       setSubscriptionType(initialAccount.subscriptionType || "standard");
-      setCompanyType(initialAccount.companyType || COMPANY_TYPES[0]);
+      setCompanyType(initialAccount.companyType || "");
       setNationalId(initialAccount.nationalId || "");
       setRegistrationNumber(initialAccount.registrationNumber || "");
       setEconomicCode(initialAccount.economicCode || "");
@@ -289,14 +307,16 @@ export default function LegalRegistrationModal({
       setDate(initialAccount.date || today);
       setLastStatus(initialAccount.lastStatus || STATUS_PRESETS[0]);
       setPhase(initialAccount.phase || "initial");
-      setRejectionReason(initialAccount.rejectionReason || "");
+      setRejectionItems(parseRejectionItems(initialAccount.rejectionReason));
+      setNewRejectionItem("");
+      setHasAutoTimestampTrigger(!initialAccount.rejectionUpdatedAt);
       if (initialAccount.rejectionUpdatedAt) {
         const parts = initialAccount.rejectionUpdatedAt.split(" - ");
-        setRejectionDate(parts[0] || "");
-        setRejectionTime(parts[1] || "");
+        setRejectionDate(parts[0] || today);
+        setRejectionTime(parts[1] || nowTime);
       } else {
-        setRejectionDate("");
-        setRejectionTime("");
+        setRejectionDate(today);
+        setRejectionTime(nowTime);
       }
       setProfileUrl(initialAccount.profileUrl || "");
       setSigners(initialAccount.signers || "");
@@ -329,7 +349,7 @@ export default function LegalRegistrationModal({
       setId(randomUid);
       setCompanyName("");
       setSubscriptionType("standard");
-      setCompanyType(COMPANY_TYPES[0]);
+      setCompanyType("");
       setNationalId("");
       setRegistrationNumber("");
       setEconomicCode("");
@@ -344,9 +364,11 @@ export default function LegalRegistrationModal({
       setDate(today);
       setLastStatus(STATUS_PRESETS[0]);
       setPhase("initial");
-      setRejectionReason("");
-      setRejectionDate("");
-      setRejectionTime("");
+      setRejectionItems([]);
+      setNewRejectionItem("");
+      setHasAutoTimestampTrigger(true);
+      setRejectionDate(today);
+      setRejectionTime(nowTime);
       setProfileUrl("");
       setSigners("");
       setSignatories([]);
@@ -373,6 +395,30 @@ export default function LegalRegistrationModal({
     setSignerInputError("");
     setNewCallDate(today);
   }, [isOpen, initialAccount, experts, currentUser]);
+
+  // Keep rejection time/date automatically synced with live time unless manually overridden
+  useEffect(() => {
+    if (!isOpen || !hasAutoTimestampTrigger || hasManualRejectionTime) return;
+    const syncCurrentDateTime = () => {
+      setRejectionTime(getCurrentTimeString());
+      if (!hasManualRejectionDate) {
+        setRejectionDate(getTodayShamsiString() || "1405/03/04");
+      }
+    };
+    syncCurrentDateTime();
+    const timer = setInterval(syncCurrentDateTime, 15000);
+    return () => clearInterval(timer);
+  }, [isOpen, hasAutoTimestampTrigger, hasManualRejectionTime, hasManualRejectionDate]);
+
+  const markAutoTimestamp = () => {
+    setHasAutoTimestampTrigger(true);
+    if (!hasManualRejectionDate) {
+      setRejectionDate(getTodayShamsiString() || "1405/03/04");
+    }
+    if (!hasManualRejectionTime) {
+      setRejectionTime(getCurrentTimeString());
+    }
+  };
 
   // File upload handler for PDF & JPEG/PNG documents
   const handleFileUpload = (
@@ -472,21 +518,97 @@ export default function LegalRegistrationModal({
     setCallLogs(prev => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
+  const validateTab = (tabId: number): string | null => {
+    if (tabId === 1) {
+      const missing: string[] = [];
+      if (!date.trim()) missing.push("تاریخ ثبت نام در والکس");
+      if (!profileUrl.trim()) missing.push("لینک ادمین حقوقی یا ID کاربر");
+      if (!expert.trim()) missing.push("کارشناس حقوقی مسئول");
+      if (!companyName.trim()) missing.push("نام شرکت");
+      if (!nationalId.trim()) missing.push("شناسه ملی شرکت");
+      if (!companyType.trim()) missing.push("نوع وضعیت شرکت");
+
+      if (missing.length > 0) {
+        return `لطفاً تمامی اطلاعات الزامی شرکت را تکمیل نمایید: ${missing.join("، ")}`;
+      }
+      if (nationalId.trim().length !== 11) {
+        return "شناسه ملی شرکت باید دقیقاً ۱۱ رقم عددی باشد.";
+      }
+    }
+
+    if (tabId === 2) {
+      const missing: string[] = [];
+      if (!adminName.trim()) missing.push("نام نماینده / ادمین اکانت کاربری والکس");
+      if (signatories.length === 0 && !signers.trim()) missing.push("حداقل یک صاحب امضا (دکمه ثبت و افزودن شخص)");
+      if (!signersRules.trim()) missing.push("نحوه حق امضای تعهدآور شرکت");
+
+      if (missing.length > 0) {
+        return `لطفاً تمامی اطلاعات الزامی صاحبین امضا را تکمیل نمایید: ${missing.join("، ")}`;
+      }
+    }
+
+    return null;
+  };
+
+  const getNavigationWarning = (targetTabId: number): string | null => {
+    const warnings: string[] = [];
+    const maxCheckTab = Math.min(2, Math.max(activeTab, targetTabId - 1));
+    for (let t = 1; t <= maxCheckTab; t++) {
+      const err = validateTab(t);
+      if (err) {
+        const tabLabel = t === 1 ? "مشخصات ثبتی و شرکتی" : "مشخصات صاحبین امضا";
+        warnings.push(`${tabLabel}: ${err.replace(/^لطفاً تمامی اطلاعات الزامی (?:شرکت|صاحبین امضا) را تکمیل نمایید:\s*/, "")}`);
+      }
+    }
+    if (warnings.length === 0) return null;
+    return `توجه: برای ثبت نهایی پرونده، تکمیل تمامی فیلدهای الزامی ضروری است (${warnings.join(" | ")})`;
+  };
+
+  const handleTabChange = (targetTabId: number) => {
+    const warning = getNavigationWarning(targetTabId);
+    if (warning) {
+      setValidationError(warning);
+      setValidationSeverity("warning");
+      setShowFieldErrors(true);
+    } else {
+      setValidationError("");
+      setValidationSeverity("error");
+      setShowFieldErrors(false);
+    }
+    if (targetTabId === 3 && hasAutoTimestampTrigger) {
+      if (!hasManualRejectionDate) {
+        setRejectionDate(getTodayShamsiString() || "1405/03/04");
+      }
+      if (!hasManualRejectionTime) {
+        setRejectionTime(getCurrentTimeString());
+      }
+    }
+    setActiveTab(targetTabId);
+  };
+
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setValidationError("");
 
-    if (!companyName.trim()) {
-      setValidationError("لطفاً نام شرکت را وارد نمایید.");
+    const tab1Error = validateTab(1);
+    if (tab1Error) {
+      setValidationError(tab1Error);
+      setValidationSeverity("error");
+      setShowFieldErrors(true);
       setActiveTab(1);
       return;
     }
 
-    if (nationalId.trim() && nationalId.trim().length !== 11) {
-      setValidationError("شناسه ملی شخص حقوقی باید ۱۱ رقم باشد.");
-      setActiveTab(1);
+    const tab2Error = validateTab(2);
+    if (tab2Error) {
+      setValidationError(tab2Error);
+      setValidationSeverity("error");
+      setShowFieldErrors(true);
+      setActiveTab(2);
       return;
     }
+
+    setShowFieldErrors(false);
 
     const completion = calculateCompletion();
 
@@ -496,9 +618,20 @@ export default function LegalRegistrationModal({
 
     const finalId = matchedExistingAccount ? matchedExistingAccount.id : (id || Math.floor(100000000 + Math.random() * 900000000).toString());
 
-    const finalRejectionUpdatedAt = rejectionDate.trim()
-      ? `${rejectionDate.trim()}${rejectionTime.trim() ? ` - ${rejectionTime.trim()}` : ""}`
-      : (rejectionReason.trim() ? `${today} - ${getCurrentTimeString()}` : "");
+    const combinedRejectionItems = [
+      ...rejectionItems,
+      ...(newRejectionItem.trim() ? [newRejectionItem.trim()] : []),
+    ];
+    const finalRejectionReason = formatRejectionItems(combinedRejectionItems);
+
+    const nowTime = getCurrentTimeString();
+    const effectiveRejectionDate = (!hasManualRejectionDate && hasAutoTimestampTrigger)
+      ? today
+      : (rejectionDate.trim() || today);
+    const effectiveRejectionTime = (!hasManualRejectionTime && hasAutoTimestampTrigger)
+      ? nowTime
+      : (rejectionTime.trim() || nowTime);
+    const finalRejectionUpdatedAt = `${effectiveRejectionDate} - ${effectiveRejectionTime}`;
 
     const account: LegalAccount = {
       id: finalId,
@@ -515,7 +648,7 @@ export default function LegalRegistrationModal({
       prowal: prowal.trim(),
       date: initialAccount?.date || date || today,
       phase,
-      rejectionReason: rejectionReason.trim(),
+      rejectionReason: finalRejectionReason,
       rejectionUpdatedAt: finalRejectionUpdatedAt,
       profileUrl: profileUrl || `https://wallex.ir/admin/users/${id}`,
       callLogs,
@@ -616,7 +749,7 @@ export default function LegalRegistrationModal({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => handleTabChange(tab.id)}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   isActive
                     ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
@@ -630,10 +763,20 @@ export default function LegalRegistrationModal({
           })}
         </div>
 
-        {/* Validation Error Message */}
+        {/* Validation Error / Warning Message */}
         {validationError && (
-          <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div
+            className={`mx-6 mt-4 p-3 rounded-xl border text-xs flex items-center gap-2 font-medium ${
+              validationSeverity === "warning"
+                ? "bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-200"
+                : "bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300"
+            }`}
+          >
+            {validationSeverity === "warning" ? (
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
             <span>{validationError}</span>
           </div>
         )}
@@ -654,12 +797,14 @@ export default function LegalRegistrationModal({
                     label="تاریخ ثبت نام در والکس"
                     value={date}
                     onChange={setDate}
+                    required
+                    hasError={showFieldErrors && !date.trim()}
                   />
                 </div>
 
                 <div className="p-4 bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-2xl space-y-2 shadow-2xs">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                    <span>لینک ادمین حقوقی یا ID کاربر</span>
+                    <span>لینک ادمین حقوقی یا ID کاربر <span className="text-rose-500">*</span></span>
                     {(profileUrl || id) && (
                       <a
                         href={profileUrl || `https://wallex.ir/admin/users/${id}`}
@@ -683,21 +828,29 @@ export default function LegalRegistrationModal({
                         setId(match[0]);
                       }
                     }}
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 font-mono text-left"
+                    className={`w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border ${
+                      showFieldErrors && !profileUrl.trim()
+                        ? "border-rose-500 ring-2 ring-rose-500/20"
+                        : "border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500/20"
+                    } rounded-xl text-sm focus:outline-none focus:ring-2 font-mono text-left`}
                     dir="ltr"
                   />
                 </div>
 
-                {/* کارشناس مسئول پرونده */}
-                <div className="sm:col-span-2 p-4 bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 rounded-2xl space-y-2 shadow-2xs">
+                {/* کارشناس مسئول پرونده و نوع وضعیت شرکت در کنار هم */}
+                <div className="sm:col-span-1 p-3 bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 rounded-2xl space-y-1.5 shadow-2xs flex flex-col justify-between">
                   <label className="block text-xs font-bold text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
-                    <User className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                    <span>کارشناس حقوقی مسئول و ثبت‌کننده پرونده *</span>
+                    <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>کارشناس حقوقی مسئول <span className="text-rose-500">*</span></span>
                   </label>
                   <select
                     value={expert}
                     onChange={e => setExpert(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-800 rounded-xl text-sm font-bold text-blue-950 dark:text-blue-100 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                    className={`w-full px-3 py-1.5 bg-white dark:bg-slate-900 border ${
+                      showFieldErrors && !expert.trim()
+                        ? "border-rose-500 ring-2 ring-rose-500/20"
+                        : "border-blue-300 dark:border-blue-800 focus:border-blue-500 focus:ring-blue-500/20"
+                    } rounded-xl text-xs font-bold text-blue-950 dark:text-blue-100 focus:outline-none focus:ring-2 cursor-pointer`}
                   >
                     {experts.map(exp => (
                       <option key={exp} value={exp}>
@@ -710,21 +863,51 @@ export default function LegalRegistrationModal({
                   </select>
                 </div>
 
+                <div className="sm:col-span-1 p-3 bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-2xl space-y-1.5 shadow-2xs flex flex-col justify-between">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>نوع وضعیت شرکت <span className="text-rose-500">*</span></span>
+                  </label>
+                  <select
+                    value={companyType}
+                    onChange={e => setCompanyType(e.target.value)}
+                    className={`w-full px-3 py-1.5 bg-white dark:bg-slate-900 border ${
+                      showFieldErrors && !companyType.trim()
+                        ? "border-rose-500 ring-2 ring-rose-500/20"
+                        : "border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500/20"
+                    } rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 cursor-pointer`}
+                  >
+                    <option value="">انتخاب نوع شرکت...</option>
+                    {COMPANY_TYPES.map(type => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                    {!COMPANY_TYPES.includes(companyType) && companyType && (
+                      <option value={companyType}>{companyType}</option>
+                    )}
+                  </select>
+                </div>
+
                 <div className="sm:col-span-1 p-4 bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-2xl space-y-2 shadow-2xs">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    نام شرکت *
+                    نام شرکت <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={companyName}
                     onChange={e => setCompanyName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    className={`w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border ${
+                      showFieldErrors && !companyName.trim()
+                        ? "border-rose-500 ring-2 ring-rose-500/20"
+                        : "border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500/20"
+                    } rounded-xl text-sm focus:outline-none focus:ring-2`}
                   />
                 </div>
 
                 <div className="sm:col-span-1 p-4 bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-2xl space-y-2 shadow-2xs">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                    <span>شناسه ملی شرکت</span>
+                    <span>شناسه ملی شرکت <span className="text-rose-500">*</span></span>
                     {nationalId && (
                       <span className={`text-[10px] font-mono font-bold ${nationalId.length === 11 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
                         {nationalId.length} / ۱۱ رقم
@@ -739,7 +922,11 @@ export default function LegalRegistrationModal({
                       const val = e.target.value.replace(/\D/g, "");
                       setNationalId(val);
                     }}
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 font-mono text-left"
+                    className={`w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border ${
+                      showFieldErrors && (!nationalId.trim() || nationalId.trim().length !== 11)
+                        ? "border-rose-500 ring-2 ring-rose-500/20"
+                        : "border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500/20"
+                    } rounded-xl text-sm focus:outline-none focus:ring-2 font-mono text-left`}
                     dir="ltr"
                   />
                 </div>
@@ -766,7 +953,7 @@ export default function LegalRegistrationModal({
                 {/* بخش نوع اشتراک حقوقی */}
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    نوع اشتراک حقوقی
+                    نوع اشتراک حقوقی <span className="text-rose-500">*</span>
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
@@ -847,18 +1034,26 @@ export default function LegalRegistrationModal({
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    نام نماینده / ادمین اکانت کاربری والکس به همراه کد ملی
+                    نام نماینده / ادمین اکانت کاربری والکس به همراه کد ملی <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={adminName}
                     onChange={e => setAdminName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+                    className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border ${
+                      showFieldErrors && !adminName.trim()
+                        ? "border-rose-500 ring-2 ring-rose-500/20"
+                        : "border-slate-200 dark:border-slate-700 focus:border-blue-500"
+                    } rounded-xl text-sm focus:outline-none`}
                   />
                 </div>
 
                 {/* کادر صاحبان امضا به همراه کدملی و سمت */}
-                <div className="p-4 sm:p-5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+                <div className={`p-4 sm:p-5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border ${
+                  showFieldErrors && signatories.length === 0 && !signers.trim()
+                    ? "border-rose-500 ring-2 ring-rose-500/20"
+                    : "border-slate-200 dark:border-slate-700"
+                } space-y-4`}>
                   {/* هدر کادر */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-700/80 pb-3">
                     <div className="flex items-center gap-2.5">
@@ -867,7 +1062,7 @@ export default function LegalRegistrationModal({
                       </div>
                       <div>
                         <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                          صاحبان امضا به همراه کدملی و سمت
+                          صاحبان امضا به همراه کدملی و سمت <span className="text-rose-500">*</span>
                         </h4>
                       </div>
                     </div>
@@ -1024,13 +1219,17 @@ export default function LegalRegistrationModal({
                 {/* نحوه حق امضای تعهدآور شرکت */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    نحوه حق امضای تعهدآور شرکت
+                    نحوه حق امضای تعهدآور شرکت <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={signersRules}
                     onChange={e => setSignersRules(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+                    className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border ${
+                      showFieldErrors && !signersRules.trim()
+                        ? "border-rose-500 ring-2 ring-rose-500/20"
+                        : "border-slate-200 dark:border-slate-700 focus:border-blue-500"
+                    } rounded-xl text-sm focus:outline-none`}
                   />
                 </div>
               </div>
@@ -1061,6 +1260,7 @@ export default function LegalRegistrationModal({
                       } else {
                         setPhase("processing");
                       }
+                      markAutoTimestamp();
                     }}
                     className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 cursor-pointer font-bold"
                   >
@@ -1094,36 +1294,110 @@ export default function LegalRegistrationModal({
                     <label className="text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
                       <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                       <span>دلیل عدم تایید مدارک</span>
+                      {rejectionItems.length > 0 && (
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800">
+                          {rejectionItems.length} مورد
+                        </span>
+                      )}
                     </label>
 
-                    {/* Quick Button to fill current date & time */}
+                    {/* Quick Button to reset to automatic current date & time */}
                     <button
                       type="button"
                       onClick={() => {
-                        setRejectionDate(getTodayShamsiString());
+                        setHasManualRejectionDate(false);
+                        setHasManualRejectionTime(false);
+                        setHasAutoTimestampTrigger(true);
+                        setRejectionDate(getTodayShamsiString() || "1405/03/04");
                         setRejectionTime(getCurrentTimeString());
                       }}
                       className="text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:text-rose-900 dark:hover:text-rose-100 flex items-center gap-1.5 bg-white/90 dark:bg-slate-900/90 px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 transition-colors cursor-pointer shadow-xs"
-                      title="تنظیم تاریخ امروز و ساعت فعلی"
+                      title="تنظیم خودکار تاریخ امروز و ساعت فعلی"
                     >
                       <Clock className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                       <span>ثبت تاریخ و ساعت فعلی</span>
                     </button>
                   </div>
 
-                  <input
-                    type="text"
-                    value={rejectionReason}
-                    onChange={e => {
-                      const val = e.target.value;
-                      setRejectionReason(val);
-                      if (val && !rejectionDate) {
-                        setRejectionDate(getTodayShamsiString());
-                        setRejectionTime(getCurrentTimeString());
-                      }
-                    }}
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-100 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                  />
+                  {/* لیست موارد ثبت‌شده عدم تایید */}
+                  {rejectionItems.length > 0 && (
+                    <div className="space-y-2">
+                      {rejectionItems.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center gap-2 p-2 bg-white/95 dark:bg-slate-900/95 border border-rose-200 dark:border-rose-800/80 rounded-xl shadow-2xs"
+                        >
+                          <span className="w-6 h-6 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-mono font-bold text-xs flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            value={item}
+                            onChange={e => {
+                              const updated = [...rejectionItems];
+                              updated[idx] = e.target.value;
+                              setRejectionItems(updated);
+                              markAutoTimestamp();
+                            }}
+                            className="flex-1 bg-transparent text-xs sm:text-sm font-medium text-rose-950 dark:text-rose-100 focus:outline-none px-1"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = rejectionItems.filter((_, i) => i !== idx);
+                              setRejectionItems(updated);
+                              markAutoTimestamp();
+                            }}
+                            className="p-1.5 text-rose-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 rounded-lg transition-colors cursor-pointer shrink-0"
+                            title="حذف این مورد"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* افزودن مورد جدید */}
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newRejectionItem}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setNewRejectionItem(val);
+                        if (val.trim()) {
+                          markAutoTimestamp();
+                        }
+                      }}
+                      onKeyDown={e => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          const trimmed = newRejectionItem.trim();
+                          if (!trimmed) return;
+                          setRejectionItems(prev => [...prev, trimmed]);
+                          setNewRejectionItem("");
+                          markAutoTimestamp();
+                        }
+                      }}
+                      placeholder="شرح مورد عدم تایید مدارک را بنویسید و افزودن را بزنید..."
+                      className="flex-1 px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-100 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const trimmed = newRejectionItem.trim();
+                        if (!trimmed) return;
+                        setRejectionItems(prev => [...prev, trimmed]);
+                        setNewRejectionItem("");
+                        markAutoTimestamp();
+                      }}
+                      className="px-3.5 py-2.5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 shadow-xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>افزودن مورد</span>
+                    </button>
+                  </div>
 
                   {/* تاریخ و ساعت به‌روزرسانی و ثبت عدم تایید مدارک */}
                   <div className="pt-2.5 border-t border-rose-200/70 dark:border-rose-900/50">
@@ -1132,7 +1406,10 @@ export default function LegalRegistrationModal({
                         <ShamsiDatePicker
                           label="تاریخ به‌روزرسانی / عدم تایید مدارک"
                           value={rejectionDate}
-                          onChange={setRejectionDate}
+                          onChange={val => {
+                            setRejectionDate(val);
+                            setHasManualRejectionDate(true);
+                          }}
                         />
                       </div>
 
@@ -1144,14 +1421,17 @@ export default function LegalRegistrationModal({
                           </span>
                           {rejectionTime && (
                             <span className="text-[10px] font-mono text-rose-600 dark:text-rose-400 font-bold">
-                              ساعت: {rejectionTime}
+                              ساعت: {rejectionTime}{hasAutoTimestampTrigger && !hasManualRejectionTime ? " (ثبت خودکار)" : ""}
                             </span>
                           )}
                         </label>
                         <input
                           type="time"
                           value={rejectionTime}
-                          onChange={e => setRejectionTime(e.target.value)}
+                          onChange={e => {
+                            setRejectionTime(e.target.value);
+                            setHasManualRejectionTime(Boolean(e.target.value));
+                          }}
                           className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-800 rounded-xl text-xs font-mono text-center text-rose-950 dark:text-rose-100 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 cursor-pointer"
                         />
                       </div>
@@ -1341,7 +1621,7 @@ export default function LegalRegistrationModal({
             {activeTab > 1 && (
               <button
                 type="button"
-                onClick={() => setActiveTab(prev => Math.max(1, prev - 1))}
+                onClick={() => handleTabChange(Math.max(1, activeTab - 1))}
                 className="px-4 py-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1352,14 +1632,7 @@ export default function LegalRegistrationModal({
             {activeTab < 4 && (
               <button
                 type="button"
-                onClick={() => {
-                  if (activeTab === 1 && !companyName.trim()) {
-                    setValidationError("لطفاً نام شرکت را وارد فرمایید.");
-                    return;
-                  }
-                  setValidationError("");
-                  setActiveTab(prev => Math.min(4, prev + 1));
-                }}
+                onClick={() => handleTabChange(Math.min(4, activeTab + 1))}
                 className="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <span>بخش بعدی</span>
@@ -1367,14 +1640,16 @@ export default function LegalRegistrationModal({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={handleSubmit}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-500/20 cursor-pointer transition-all"
-            >
-              <Save className="w-4 h-4" />
-              <span>{initialAccount ? "ذخیره تغییرات پرونده حقوقی" : "تأیید و ثبت نهایی پرونده"}</span>
-            </button>
+            {activeTab === 4 && (
+              <button
+                type="button"
+                onClick={handleSubmit}
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-500/20 cursor-pointer transition-all"
+              >
+                <Save className="w-4 h-4" />
+                <span>{initialAccount ? "ذخیره تغییرات پرونده حقوقی" : "تأیید و ثبت نهایی پرونده"}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -179,3 +179,20 @@ export function normalizePersianSearchText(str: string | undefined | null): stri
     .replace(/[۹٩]/g, "9")
     .replace(/\s+/g, " ");
 }
+
+// Parse rejectionReason string into individual items (supports newline-separated or bulleted items)
+export function parseRejectionItems(reason?: string | null): string[] {
+  if (!reason) return [];
+  return reason
+    .split(/\r?\n+/)
+    .map(line => line.replace(/^\s*(?:[•▪◦●\-–*]|\d+[.)]|[\u06F0-\u06F9]+[.)])\s+/, "").trim())
+    .filter(Boolean);
+}
+
+// Format itemized rejection reasons back into a single newline-separated string
+export function formatRejectionItems(items: string[]): string {
+  return items
+    .map(item => item.trim())
+    .filter(Boolean)
+    .join("\n");
+}
