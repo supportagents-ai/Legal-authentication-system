@@ -46,6 +46,14 @@ interface ManagementPanelProps {
 
 const EXPERTS = ["آیگین صدیق", "غزل خدائی", "اسما فاضلی", "امیرعلی حقیقت"];
 
+function isWithdrawnAccount(acc: LegalAccount): boolean {
+  return (
+    (acc.lastStatus || "").includes("انصراف") ||
+    (acc.rejectionReason || "").includes("انصراف") ||
+    (acc.callLogs || []).some(log => (log.result || "").includes("انصراف"))
+  );
+}
+
 export default function ManagementPanel({
   accounts,
   currentUser,
@@ -55,7 +63,7 @@ export default function ManagementPanel({
   // Period & Filtering States
   const [selectedPeriod, setSelectedPeriod] = useState<"all" | "today" | "week" | "month" | "year">("all");
   const [selectedExpert, setSelectedExpert] = useState<string>("all");
-  const [selectedPhase, setSelectedPhase] = useState<StatusPhase | "all">("all");
+  const [selectedPhase, setSelectedPhase] = useState<StatusPhase | "all" | "withdrawn">("all");
   const [selectedStatusPreset, setSelectedStatusPreset] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeChartTab, setActiveChartTab] = useState<"status" | "trend" | "experts">("status");
@@ -92,7 +100,13 @@ export default function ManagementPanel({
       }
 
       const matchesExpert = selectedExpert === "all" || acc.expert === selectedExpert;
-      const matchesPhase = selectedPhase === "all" || acc.phase === selectedPhase;
+      const isWithdrawn = isWithdrawnAccount(acc);
+      const matchesPhase =
+        selectedPhase === "all"
+          ? true
+          : selectedPhase === "withdrawn"
+            ? isWithdrawn
+            : acc.phase === selectedPhase;
       const matchesTime = isShamsiDateInPeriod(acc.date, selectedPeriod, today);
 
       let matchesPreset = true;
@@ -110,12 +124,14 @@ export default function ManagementPanel({
     const approved = filteredAccounts.filter(x => x.phase === "approved").length;
     const processing = filteredAccounts.filter(x => x.phase === "processing").length;
     const initial = filteredAccounts.filter(x => x.phase === "initial").length;
+    const withdrawn = filteredAccounts.filter(isWithdrawnAccount).length;
     const withDefects = filteredAccounts.filter(x => x.rejectionReason && x.rejectionReason.length > 5).length;
     const totalCalls = filteredAccounts.reduce((sum, x) => sum + (x.callLogs?.length || 0), 0);
 
     const approvedRate = total ? Math.round((approved / total) * 100) : 0;
     const processingRate = total ? Math.round((processing / total) * 100) : 0;
     const initialRate = total ? Math.round((initial / total) * 100) : 0;
+    const withdrawnRate = total ? Math.round((withdrawn / total) * 100) : 0;
 
     // Detailed Status Frequency
     const statusCounts: Record<string, number> = {};
@@ -146,14 +162,17 @@ export default function ManagementPanel({
     const maxMonthCount = Math.max(...monthlyTrend.map(m => m.count), 1);
 
     // Expert Performance Matrix
-    const expertStats: Record<string, { total: number; approved: number; calls: number }> = {};
+    const expertStats: Record<string, { total: number; approved: number; withdrawn: number; calls: number }> = {};
     filteredAccounts.forEach(acc => {
       if (!expertStats[acc.expert]) {
-        expertStats[acc.expert] = { total: 0, approved: 0, calls: 0 };
+        expertStats[acc.expert] = { total: 0, approved: 0, withdrawn: 0, calls: 0 };
       }
       expertStats[acc.expert].total += 1;
       if (acc.phase === "approved") {
         expertStats[acc.expert].approved += 1;
+      }
+      if (isWithdrawnAccount(acc)) {
+        expertStats[acc.expert].withdrawn += 1;
       }
       expertStats[acc.expert].calls += (acc.callLogs?.length || 0);
     });
@@ -163,6 +182,7 @@ export default function ManagementPanel({
         name,
         total: s.total,
         approved: s.approved,
+        withdrawn: s.withdrawn,
         calls: s.calls,
         conversionPct: s.total ? Math.round((s.approved / s.total) * 100) : 0
       }))
@@ -176,6 +196,7 @@ export default function ManagementPanel({
       approved: number;
       processing: number;
       initial: number;
+      withdrawn: number;
       companies: string[];
     }> = {};
 
@@ -201,6 +222,7 @@ export default function ManagementPanel({
           approved: 0,
           processing: 0,
           initial: 0,
+          withdrawn: 0,
           companies: []
         };
       }
@@ -209,6 +231,10 @@ export default function ManagementPanel({
       if (acc.phase === "approved") dateMap[formattedDate].approved += 1;
       else if (acc.phase === "processing") dateMap[formattedDate].processing += 1;
       else dateMap[formattedDate].initial += 1;
+
+      if (isWithdrawnAccount(acc)) {
+        dateMap[formattedDate].withdrawn += 1;
+      }
 
       if (acc.companyName && !dateMap[formattedDate].companies.includes(acc.companyName)) {
         dateMap[formattedDate].companies.push(acc.companyName);
@@ -219,13 +245,16 @@ export default function ManagementPanel({
 
     let cumulativeTotal = 0;
     let cumulativeApproved = 0;
+    let cumulativeWithdrawn = 0;
     const trendPoints = sortedTrendPoints.map(pt => {
       cumulativeTotal += pt.total;
       cumulativeApproved += pt.approved;
+      cumulativeWithdrawn += pt.withdrawn;
       return {
         ...pt,
         cumulativeTotal,
-        cumulativeApproved
+        cumulativeApproved,
+        cumulativeWithdrawn
       };
     });
 
@@ -239,11 +268,13 @@ export default function ManagementPanel({
       approved,
       processing,
       initial,
+      withdrawn,
       withDefects,
       totalCalls,
       approvedRate,
       processingRate,
       initialRate,
+      withdrawnRate,
       statusBreakdown,
       monthlyTrend,
       maxMonthCount,
@@ -498,7 +529,23 @@ export default function ManagementPanel({
                   </div>
                 </div>
 
-                {/* 4. Defects */}
+                {/* 4. Withdrawn */}
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
+                      <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" />
+                      انصراف از ثبت نام
+                    </span>
+                    <span className="font-mono text-xs text-rose-700 dark:text-rose-300">
+                      {analytics.withdrawn} شرکت ({analytics.withdrawnRate}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div className="h-full bg-rose-500 rounded-full transition-all duration-500" style={{ width: `${analytics.withdrawnRate}%` }} />
+                  </div>
+                </div>
+
+                {/* 5. Defects */}
                 <div className="space-y-1 pt-1.5 border-t border-slate-200 dark:border-slate-750">
                   <div className="flex justify-between text-xs font-semibold">
                     <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
@@ -630,7 +677,7 @@ export default function ManagementPanel({
                 {/* SVG Trend Area & Line Chart */}
                 <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-3">
                   <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-4 flex-wrap">
                       <div className="flex items-center gap-1.5">
                         <span className="w-3 h-1 bg-purple-600 rounded-full" />
                         <span className="font-bold text-slate-700 dark:text-slate-300">
@@ -640,6 +687,10 @@ export default function ManagementPanel({
                       <div className="flex items-center gap-1.5">
                         <span className="w-3 h-1 bg-emerald-500 rounded-full" />
                         <span className="font-bold text-slate-700 dark:text-slate-300">تایید نهایی شده</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-3 h-1 bg-rose-500 rounded-full" />
+                        <span className="font-bold text-slate-700 dark:text-slate-300">انصراف از ثبت نام</span>
                       </div>
                     </div>
                     <span className="text-[11px] text-slate-400 font-mono">
@@ -664,7 +715,9 @@ export default function ManagementPanel({
                       const y = padTop + H - (val / maxVal) * H;
                       const appVal = isCum ? pt.cumulativeApproved : pt.approved;
                       const yApp = padTop + H - (appVal / maxVal) * H;
-                      return { x, y, yApp, pt, val, appVal };
+                      const wdVal = isCum ? pt.cumulativeWithdrawn : pt.withdrawn;
+                      const yWd = padTop + H - (wdVal / maxVal) * H;
+                      return { x, y, yApp, yWd, pt, val, appVal, wdVal };
                     });
 
                     const buildCurve = (points: { x: number; y: number }[]) => {
@@ -687,6 +740,7 @@ export default function ManagementPanel({
 
                     const totalCurve = buildCurve(coords.map(c => ({ x: c.x, y: c.y })));
                     const appCurve = buildCurve(coords.map(c => ({ x: c.x, y: c.yApp })));
+                    const withdrawnCurve = buildCurve(coords.map(c => ({ x: c.x, y: c.yWd })));
                     const bottomY = padTop + H;
                     const areaPath = coords.length > 1
                       ? `${totalCurve} L ${coords[coords.length - 1].x} ${bottomY} L ${coords[0].x} ${bottomY} Z`
@@ -764,6 +818,19 @@ export default function ManagementPanel({
                             />
                           )}
 
+                          {/* Withdrawn Line Curve */}
+                          {withdrawnCurve && (
+                            <path
+                              d={withdrawnCurve}
+                              fill="none"
+                              stroke="#f43f5e"
+                              strokeWidth="2"
+                              strokeDasharray="3 3"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          )}
+
                           {/* Active Hover Vertical Guide */}
                           {hoveredPoint && (
                             <line
@@ -802,6 +869,14 @@ export default function ManagementPanel({
                                     className="fill-white dark:fill-slate-900 stroke-emerald-500 stroke-[2.5px] transition-all"
                                   />
                                 )}
+                                {c.wdVal > 0 && (
+                                  <circle
+                                    cx={c.x}
+                                    cy={c.yWd}
+                                    r={isHovered ? 5 : 3.5}
+                                    className="fill-white dark:fill-slate-900 stroke-rose-500 stroke-[2.5px] transition-all"
+                                  />
+                                )}
                                 {/* X-axis Date Label */}
                                 <text
                                   x={c.x}
@@ -819,7 +894,7 @@ export default function ManagementPanel({
                         {/* Interactive Tooltip Card */}
                         {hoveredPoint && (
                           <div 
-                            className="absolute top-2 left-1/2 -translate-x-1/2 z-20 p-3 bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 rounded-xl shadow-lg pointer-events-none text-xs space-y-1.5 min-w-[200px]"
+                            className="absolute top-2 left-1/2 -translate-x-1/2 z-20 p-3 bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 rounded-xl shadow-lg pointer-events-none text-xs space-y-1.5 min-w-[240px]"
                           >
                             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1 font-mono font-bold">
                               <span className="text-slate-800 dark:text-slate-200">{hoveredPoint.pt.date}</span>
@@ -827,7 +902,7 @@ export default function ManagementPanel({
                                 {isCum ? `مجموع تا این تاریخ: ${hoveredPoint.val}` : `${hoveredPoint.val} پرونده`}
                               </span>
                             </div>
-                            <div className="grid grid-cols-3 gap-1 text-[11px] text-center pt-0.5">
+                            <div className="grid grid-cols-4 gap-1 text-[11px] text-center pt-0.5">
                               <div className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 rounded p-1">
                                 <span className="block font-bold">{hoveredPoint.pt.approved}</span>
                                 <span className="text-[10px]">تایید شده</span>
@@ -839,6 +914,10 @@ export default function ManagementPanel({
                               <div className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded p-1">
                                 <span className="block font-bold">{hoveredPoint.pt.initial}</span>
                                 <span className="text-[10px]">اولیه</span>
+                              </div>
+                              <div className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 rounded p-1">
+                                <span className="block font-bold">{hoveredPoint.pt.withdrawn}</span>
+                                <span className="text-[10px]">انصراف</span>
                               </div>
                             </div>
                             {hoveredPoint.pt.companies.length > 0 && (
@@ -918,7 +997,7 @@ export default function ManagementPanel({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="grid grid-cols-4 gap-2 text-center text-xs">
                     <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
                       <span className="text-[10px] text-slate-400 block">کل پرونده</span>
                       <strong className="text-slate-900 dark:text-white font-mono">{exp.total}</strong>
@@ -927,6 +1006,11 @@ export default function ManagementPanel({
                     <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
                       <span className="text-[10px] text-emerald-600 block">تایید شده</span>
                       <strong className="text-emerald-600 font-mono">{exp.approved}</strong>
+                    </div>
+
+                    <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                      <span className="text-[10px] text-rose-500 block">انصراف</span>
+                      <strong className="text-rose-600 font-mono">{exp.withdrawn}</strong>
                     </div>
 
                     <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
@@ -1005,13 +1089,14 @@ export default function ManagementPanel({
             <Filter className="w-3.5 h-3.5 text-slate-400" />
             <select
               value={selectedPhase}
-              onChange={e => setSelectedPhase(e.target.value as any)}
+              onChange={e => setSelectedPhase(e.target.value as StatusPhase | "all" | "withdrawn")}
               className="bg-transparent focus:outline-none text-slate-800 dark:text-slate-200 font-medium cursor-pointer"
             >
               <option value="all">همه فازها</option>
               <option value="approved">تأیید نهایی شده (سبز)</option>
               <option value="processing">در مرحله تایید و قرارداد (بنفش)</option>
               <option value="initial">اطلاعات اولیه / نیازمند اقدام</option>
+              <option value="withdrawn">انصراف از ثبت نام</option>
             </select>
           </div>
 
