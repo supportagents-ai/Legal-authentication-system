@@ -176,14 +176,15 @@ export const DEFAULT_USERS: AuthUser[] = [
 const STORAGE_USERS_KEY = "wallex_auth_users_v6_rbac";
 const STORAGE_CURRENT_USER_KEY = "wallex_auth_current_user_v6_rbac";
 
-function normalizeUsername(str: string): string {
-  return str.trim().toLowerCase().replace(/\s+/g, "");
+function normalizeUsername(str?: string | null): string {
+  return (str || "").trim().toLowerCase().replace(/\s+/g, "");
 }
 
 function matchesUser(u: AuthUser, cleanInput: string): boolean {
+  if (!u || typeof u !== "object") return false;
   if (normalizeUsername(u.username) === cleanInput) return true;
   if (normalizeUsername(u.displayUsername) === cleanInput) return true;
-  if (u.aliases && u.aliases.some(a => normalizeUsername(a) === cleanInput)) return true;
+  if (Array.isArray(u.aliases) && u.aliases.some(a => normalizeUsername(a) === cleanInput)) return true;
   return false;
 }
 
@@ -192,13 +193,17 @@ export function getStoredUsers(): AuthUser[] {
   try {
     const raw = localStorage.getItem(STORAGE_USERS_KEY);
     if (!raw) {
-      localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(DEFAULT_USERS));
+      try {
+        localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(DEFAULT_USERS));
+      } catch {
+        // Ignore storage quota/access errors
+      }
       return DEFAULT_USERS;
     }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
       let updated = false;
-      const merged = [...parsed];
+      const merged = parsed.filter((u): u is AuthUser => Boolean(u && typeof u === "object" && u.username));
       for (const defUser of DEFAULT_USERS) {
         const idx = merged.findIndex(
           (u: AuthUser) => normalizeUsername(u.username) === normalizeUsername(defUser.username)
@@ -212,11 +217,19 @@ export function getStoredUsers(): AuthUser[] {
         }
       }
       if (updated) {
-        localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(merged));
+        try {
+          localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(merged));
+        } catch {
+          // Ignore storage quota/access errors
+        }
       }
-      return merged;
+      return merged.length > 0 ? merged : DEFAULT_USERS;
     }
-    localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(DEFAULT_USERS));
+    try {
+      localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(DEFAULT_USERS));
+    } catch {
+      // Ignore storage quota/access errors
+    }
     return DEFAULT_USERS;
   } catch {
     return DEFAULT_USERS;
@@ -229,12 +242,17 @@ export function getCurrentUser(): AuthUser | null {
     const raw = localStorage.getItem(STORAGE_CURRENT_USER_KEY);
     if (!raw) return null;
     const parsed: AuthUser = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || !parsed.username) return null;
     const canonical = DEFAULT_USERS.find(
       (d) => normalizeUsername(d.username) === normalizeUsername(parsed.username)
     );
     if (canonical && parsed.fullName !== canonical.fullName) {
       const synced = { ...parsed, fullName: canonical.fullName, avatarInitial: canonical.avatarInitial };
-      localStorage.setItem(STORAGE_CURRENT_USER_KEY, JSON.stringify(synced));
+      try {
+        localStorage.setItem(STORAGE_CURRENT_USER_KEY, JSON.stringify(synced));
+      } catch {
+        // Ignore storage errors
+      }
       return synced;
     }
     return parsed;
@@ -245,10 +263,14 @@ export function getCurrentUser(): AuthUser | null {
 
 export function saveCurrentUser(user: AuthUser | null) {
   if (typeof window === "undefined") return;
-  if (!user) {
-    localStorage.removeItem(STORAGE_CURRENT_USER_KEY);
-  } else {
-    localStorage.setItem(STORAGE_CURRENT_USER_KEY, JSON.stringify(user));
+  try {
+    if (!user) {
+      localStorage.removeItem(STORAGE_CURRENT_USER_KEY);
+    } else {
+      localStorage.setItem(STORAGE_CURRENT_USER_KEY, JSON.stringify(user));
+    }
+  } catch {
+    // Ignore storage quota/access errors so login still works in-memory
   }
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthUser, authenticateUser, saveCurrentUser } from "@/lib/auth";
@@ -9,17 +9,20 @@ interface LandingPageProps {
   onLoginSuccess: (user: AuthUser) => void;
 }
 
+const emptySubscribe = () => () => {};
+
 export default function LandingPage({
   onLoginSuccess,
 }: LandingPageProps) {
+  const isHydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [username, setUsername] = useState("a.sedigh");
   const [password, setPassword] = useState("wallex");
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const performLogin = () => {
+    if (isLoading) return;
     setLoginError("");
 
     if (!username.trim()) {
@@ -33,18 +36,26 @@ export default function LandingPage({
 
     setIsLoading(true);
 
-    setTimeout(() => {
+    try {
       const result = authenticateUser(username, password);
-      setIsLoading(false);
-
       if (!result.success || !result.user) {
+        setIsLoading(false);
         setLoginError(result.error || "نام کاربری یا رمز عبور اشتباه است.");
         return;
       }
 
       saveCurrentUser(result.user);
+      setIsLoading(false);
       onLoginSuccess(result.user);
-    }, 200);
+    } catch {
+      setIsLoading(false);
+      setLoginError("خطایی در فرآیند ورود رخ داد. لطفاً مجدداً تلاش کنید.");
+    }
+  };
+
+  const handleLoginSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    performLogin();
   };
 
   return (
@@ -120,6 +131,7 @@ export default function LandingPage({
           <div className="pt-2">
             <button
               type="submit"
+              onClick={performLogin}
               disabled={isLoading}
               className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-black rounded-xl text-sm flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-70"
             >

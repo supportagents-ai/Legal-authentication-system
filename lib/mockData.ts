@@ -6,7 +6,7 @@ export interface CallLog {
   expert: string; // نام کارشناس تماس خروجی
   status: string; // وضعیت تماس (کاربر پاسخگو بود، عدم پاسخگویی و...)
   result: string; // نتیجه تماس
-  recallInterval: string; // اعلام بازه زمانی برای تماس مجدد
+  recallInterval?: string; // اعلام بازه زمانی برای تماس مجدد
 }
 
 export type StatusPhase = 'initial' | 'processing' | 'approved';
@@ -148,6 +148,14 @@ export function parseWallexCsv(): LegalAccount[] {
       continue;
     }
 
+    // Compute deterministic hash for fallback IDs and sample timestamps
+    let hash = 0;
+    const hashSeed = companyName || adminName || profileUrl || "user";
+    for (let k = 0; k < hashSeed.length; k++) {
+      hash = (hash << 5) - hash + hashSeed.charCodeAt(k);
+      hash |= 0;
+    }
+
     // Determine ID from URL: e.g. https://admin.wallex.ir/user/1247401530/legal-verification -> 1247401530
     let id = "";
     const match = profileUrl.match(/\/user\/(\d+)/);
@@ -157,12 +165,6 @@ export function parseWallexCsv(): LegalAccount[] {
       id = prowal;
     } else {
       // Generate stable numeric ID fallback based on company name
-      let hash = 0;
-      const str = companyName || adminName || "user";
-      for (let k = 0; k < str.length; k++) {
-        hash = (hash << 5) - hash + str.charCodeAt(k);
-        hash |= 0;
-      }
       id = Math.abs(hash).toString();
     }
 
@@ -236,9 +238,11 @@ export function parseWallexCsv(): LegalAccount[] {
 // Consolidation engine: guarantees that each company name is registered strictly once
 // and merges all status updates, rejection reasons, and call logs onto the single record
 export function consolidateLegalAccounts(list: LegalAccount[]): LegalAccount[] {
+  if (!Array.isArray(list)) return [];
   const map = new Map<string, LegalAccount>();
 
   for (const item of list) {
+    if (!item || typeof item !== "object") continue;
     const rawName = (item.companyName || "").trim();
     const normName = normalizePersianSearchText(rawName);
     const cleanNat = (item.nationalId || "").replace(/\D/g, "");
@@ -246,10 +250,10 @@ export function consolidateLegalAccounts(list: LegalAccount[]): LegalAccount[] {
     // Master key: normalized company name (if meaningful) or 11-digit national ID or ID
     const key = (normName && normName !== "نام شرکت")
       ? `comp_${normName}`
-      : (cleanNat && cleanNat.length === 11 ? `nat_${cleanNat}` : `id_${item.id}`);
+      : (cleanNat && cleanNat.length === 11 ? `nat_${cleanNat}` : `id_${item.id || map.size}`);
 
     if (!map.has(key)) {
-      map.set(key, { ...item, callLogs: item.callLogs ? [...item.callLogs] : [] });
+      map.set(key, { ...item, callLogs: Array.isArray(item.callLogs) ? [...item.callLogs] : [] });
     } else {
       const existing = map.get(key)!;
 

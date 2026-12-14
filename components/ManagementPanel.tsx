@@ -246,17 +246,22 @@ export default function ManagementPanel({
     let cumulativeTotal = 0;
     let cumulativeApproved = 0;
     let cumulativeWithdrawn = 0;
-    const trendPoints = sortedTrendPoints.map(pt => {
+    const trendPoints: Array<(typeof sortedTrendPoints)[number] & {
+      cumulativeTotal: number;
+      cumulativeApproved: number;
+      cumulativeWithdrawn: number;
+    }> = [];
+    for (const pt of sortedTrendPoints) {
       cumulativeTotal += pt.total;
       cumulativeApproved += pt.approved;
       cumulativeWithdrawn += pt.withdrawn;
-      return {
+      trendPoints.push({
         ...pt,
         cumulativeTotal,
         cumulativeApproved,
         cumulativeWithdrawn
-      };
-    });
+      });
+    }
 
     const maxDailyTrend = trendPoints.length > 0 ? Math.max(...trendPoints.map(p => p.total), 1) : 1;
     const maxCumulativeTrend = trendPoints.length > 0 ? Math.max(...trendPoints.map(p => p.cumulativeTotal), 1) : 1;

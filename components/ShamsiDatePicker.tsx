@@ -65,12 +65,6 @@ export default function ShamsiDatePicker({
   const [viewYear, setViewYear] = useState<number>(parsedDate.year);
   const [viewMonth, setViewMonth] = useState<number>(parsedDate.month);
 
-  // Sync with value changes
-  useEffect(() => {
-    setViewYear(parsedDate.year);
-    setViewMonth(parsedDate.month);
-  }, [parsedDate.year, parsedDate.month]);
-
   // Close when clicking outside
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -175,7 +169,13 @@ export default function ShamsiDatePicker({
 
       {/* Clickable Readonly Input Button */}
       <div 
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          if (!isOpen) {
+            setViewYear(parsedDate.year);
+            setViewMonth(parsedDate.month);
+          }
+          setIsOpen(!isOpen);
+        }}
         className={`w-full px-3 py-2 bg-white dark:bg-slate-900 border ${
           hasError
             ? "border-rose-500 ring-2 ring-rose-500/20"

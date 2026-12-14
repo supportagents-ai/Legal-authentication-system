@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { 
   X, 
   ShieldCheck, 
@@ -47,42 +47,38 @@ export default function ManagementEditModal({
   onOpenFullKyc,
   experts
 }: ManagementEditModalProps) {
-  const [companyName, setCompanyName] = useState("");
-  const [nationalId, setNationalId] = useState("");
-  const [expert, setExpert] = useState(experts[0] || "آیگین صدیق");
-  const [lastStatus, setLastStatus] = useState(STATUS_PRESETS[0]);
-  const [customStatus, setCustomStatus] = useState("");
-  const [isCustomStatus, setIsCustomStatus] = useState(false);
-  const [phase, setPhase] = useState<StatusPhase>("processing");
-  const [prowal, setProwal] = useState("");
+  if (!isOpen || !account) return null;
+  return (
+    <ManagementEditModalInner
+      key={account.id}
+      onClose={onClose}
+      account={account}
+      onSave={onSave}
+      onOpenFullKyc={onOpenFullKyc}
+      experts={experts}
+    />
+  );
+}
+
+function ManagementEditModalInner({
+  onClose,
+  account,
+  onSave,
+  onOpenFullKyc,
+  experts
+}: Omit<ManagementEditModalProps, "isOpen" | "account"> & { account: LegalAccount }) {
+  const foundPreset = STATUS_PRESETS.includes(account.lastStatus);
+  const [companyName, setCompanyName] = useState(account.companyName || "");
+  const [nationalId, setNationalId] = useState(account.nationalId || "");
+  const [expert, setExpert] = useState(account.expert || experts[0] || "آیگین صدیق");
+  const [lastStatus, setLastStatus] = useState(foundPreset ? account.lastStatus : "custom");
+  const [customStatus, setCustomStatus] = useState(foundPreset ? "" : (account.lastStatus || ""));
+  const [isCustomStatus, setIsCustomStatus] = useState(!foundPreset);
+  const [phase, setPhase] = useState<StatusPhase>(account.phase || "processing");
+  const [prowal, setProwal] = useState(account.prowal || "");
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-
-  useEffect(() => {
-    if (account) {
-      setCompanyName(account.companyName || "");
-      setNationalId(account.nationalId || "");
-      setExpert(account.expert || experts[0] || "آیگین صدیق");
-      
-      const foundPreset = STATUS_PRESETS.includes(account.lastStatus);
-      if (foundPreset) {
-        setLastStatus(account.lastStatus);
-        setIsCustomStatus(false);
-        setCustomStatus("");
-      } else {
-        setLastStatus("custom");
-        setIsCustomStatus(true);
-        setCustomStatus(account.lastStatus || "");
-      }
-
-      setPhase(account.phase || "processing");
-      setProwal(account.prowal || "");
-      setSaveSuccess(false);
-    }
-  }, [account, experts, isOpen]);
-
-  if (!isOpen || !account) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

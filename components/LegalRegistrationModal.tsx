@@ -90,6 +90,14 @@ function formatBytes(bytes: number): string {
   return `${val} ${sizes[i]}`;
 }
 
+function generateRandomUid(): string {
+  return Math.floor(100000000 + Math.random() * 900000000).toString();
+}
+
+function createSignatoryId(): string {
+  return `sig_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+}
+
 interface LegalRegistrationModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -138,7 +146,17 @@ const CALL_STATUSES = [
   "دسترس نبودن / خاموش"
 ];
 
-export default function LegalRegistrationModal({
+export default function LegalRegistrationModal(props: LegalRegistrationModalProps) {
+  if (!props.isOpen) return null;
+  return (
+    <LegalRegistrationModalInner
+      key={props.initialAccount?.id || "new"}
+      {...props}
+    />
+  );
+}
+
+function LegalRegistrationModalInner({
   isOpen,
   onClose,
   onSave,
@@ -147,16 +165,16 @@ export default function LegalRegistrationModal({
   experts,
   currentUser,
 }: LegalRegistrationModalProps) {
-  // Tabs: 1 = Basic/Registry, 2 = Status & Evaluation, 3 = Signers & Admin, 4 = Gazette & Banking, 5 = Call Logs
+  // Tabs: 1 = Basic/Registry, 2 = Signers & Admin, 3 = Case Status, 4 = Call Logs
   const [activeTab, setActiveTab] = useState<number>(1);
   const [validationError, setValidationError] = useState<string>("");
   const [validationSeverity, setValidationSeverity] = useState<"error" | "warning">("error");
   const [showFieldErrors, setShowFieldErrors] = useState<boolean>(false);
 
   // Form Fields - Basic
-  const [id, setId] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [nationalId, setNationalId] = useState("");
+  const [id, setId] = useState<string>(() => initialAccount?.id || generateRandomUid());
+  const [companyName, setCompanyName] = useState<string>(initialAccount?.companyName || "");
+  const [nationalId, setNationalId] = useState<string>(initialAccount?.nationalId || "");
 
   // Check if company already exists to prevent duplicate entries
   const matchedExistingAccount = useMemo(() => {
@@ -210,35 +228,56 @@ export default function LegalRegistrationModal({
     }
     setCallLogs(acc.callLogs ? [...acc.callLogs] : []);
   };
-  const [subscriptionType, setSubscriptionType] = useState<'vip' | 'standard'>("standard");
-  const [companyType, setCompanyType] = useState("");
-  const [registrationNumber, setRegistrationNumber] = useState("");
-  const [economicCode, setEconomicCode] = useState("");
-  const [registrationDate, setRegistrationDate] = useState("");
-  const [companyPhone, setCompanyPhone] = useState("");
-  const [companyAddress, setCompanyAddress] = useState("");
-  const [postalCode, setPostalCode] = useState("");
+  const [subscriptionType, setSubscriptionType] = useState<'vip' | 'standard'>(initialAccount?.subscriptionType || "standard");
+  const [companyType, setCompanyType] = useState(initialAccount?.companyType || "");
+  const [registrationNumber, setRegistrationNumber] = useState(initialAccount?.registrationNumber || "");
+  const [economicCode, setEconomicCode] = useState(initialAccount?.economicCode || "");
+  const [registrationDate, setRegistrationDate] = useState(initialAccount ? (initialAccount.registrationDate || initialAccount.companyPhone || "") : "");
+  const [companyPhone, setCompanyPhone] = useState(initialAccount?.companyPhone || "");
+  const [companyAddress, setCompanyAddress] = useState(initialAccount?.companyAddress || "");
+  const [postalCode, setPostalCode] = useState(initialAccount?.postalCode || "");
 
   // Status & Phase
-  const [expert, setExpert] = useState(experts[0] || "آیگین صدیق");
-  const [prowal, setProwal] = useState("");
-  const [date, setDate] = useState("1405/03/04");
-  const [lastStatus, setLastStatus] = useState(STATUS_PRESETS[0]);
-  const [phase, setPhase] = useState<StatusPhase>("initial");
-  const [rejectionItems, setRejectionItems] = useState<string[]>([]);
+  const defaultExp = (currentUser?.fullName?.trim()) || initialAccount?.expert || experts[0] || "آیگین صدیق";
+  const [expert, setExpert] = useState(defaultExp);
+  const [prowal, setProwal] = useState(initialAccount?.prowal || "");
+  const [date, setDate] = useState(() => initialAccount?.date || getTodayShamsiString() || "1405/03/04");
+  const [lastStatus, setLastStatus] = useState(initialAccount?.lastStatus || STATUS_PRESETS[0]);
+  const [phase, setPhase] = useState<StatusPhase>(initialAccount?.phase || "initial");
+  const [rejectionItems, setRejectionItems] = useState<string[]>(() => parseRejectionItems(initialAccount?.rejectionReason));
   const [newRejectionItem, setNewRejectionItem] = useState("");
-  const [rejectionDate, setRejectionDate] = useState("");
-  const [rejectionTime, setRejectionTime] = useState("");
+  const [rejectionDate, setRejectionDate] = useState<string>(() => {
+    const today = getTodayShamsiString() || "1405/03/04";
+    if (initialAccount?.rejectionUpdatedAt) {
+      return initialAccount.rejectionUpdatedAt.split(" - ")[0] || today;
+    }
+    return today;
+  });
+  const [rejectionTime, setRejectionTime] = useState<string>(() => {
+    const nowTime = getCurrentTimeString();
+    if (initialAccount?.rejectionUpdatedAt) {
+      return initialAccount.rejectionUpdatedAt.split(" - ")[1] || nowTime;
+    }
+    return nowTime;
+  });
   const [hasManualRejectionDate, setHasManualRejectionDate] = useState(false);
   const [hasManualRejectionTime, setHasManualRejectionTime] = useState(false);
-  const [hasAutoTimestampTrigger, setHasAutoTimestampTrigger] = useState(false);
-  const [profileUrl, setProfileUrl] = useState("");
+  const [hasAutoTimestampTrigger, setHasAutoTimestampTrigger] = useState(() => !initialAccount?.rejectionUpdatedAt);
+  const [profileUrl, setProfileUrl] = useState(initialAccount?.profileUrl || "");
 
   // Signers & Governance
-  const [adminName, setAdminName] = useState("");
-  const [signers, setSigners] = useState("");
-  const [signersRules, setSignersRules] = useState("");
-  const [signatories, setSignatories] = useState<SignatoryMember[]>([]);
+  const [adminName, setAdminName] = useState(initialAccount?.adminName || "");
+  const [signers, setSigners] = useState(initialAccount?.signers || "");
+  const [signersRules, setSignersRules] = useState(initialAccount?.signersRules || "");
+  const [signatories, setSignatories] = useState<SignatoryMember[]>(() => {
+    if (initialAccount?.signatories && initialAccount.signatories.length > 0) {
+      return initialAccount.signatories;
+    }
+    if (initialAccount?.signers) {
+      return parseExistingSigners(initialAccount.signers);
+    }
+    return [];
+  });
 
   // New signatory form state
   const [newSignerName, setNewSignerName] = useState("");
@@ -247,154 +286,29 @@ export default function LegalRegistrationModal({
   const [signerInputError, setSignerInputError] = useState("");
 
   // مدارک بارگذاری شده توسط کاربر (آگهی تغییرات و معرفی نامه)
-  const [changesGazetteFile, setChangesGazetteFile] = useState<UploadedDocument | null>(null);
-  const [introLetterFile, setIntroLetterFile] = useState<UploadedDocument | null>(null);
+  const [changesGazetteFile, setChangesGazetteFile] = useState<UploadedDocument | null>(initialAccount?.changesGazetteFile || null);
+  const [introLetterFile, setIntroLetterFile] = useState<UploadedDocument | null>(initialAccount?.introLetterFile || null);
   const [previewDoc, setPreviewDoc] = useState<UploadedDocument | null>(null);
 
   // Legal Documents & Gazette
-  const [newspaperNumber, setNewspaperNumber] = useState("");
-  const [gazetteVerified, setGazetteVerified] = useState(false);
-  const [hasStatute, setHasStatute] = useState(false);
-  const [hasEstablishmentAd, setHasEstablishmentAd] = useState(false);
-  const [hasBoardChanges, setHasBoardChanges] = useState(false);
+  const [newspaperNumber, setNewspaperNumber] = useState(initialAccount?.newspaperNumber || "");
+  const [gazetteVerified, setGazetteVerified] = useState(!!initialAccount?.gazetteVerified);
 
   // Financial & Banking
-  const [iban, setIban] = useState("");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [bankName, setBankName] = useState("بانک ملی ایران");
-  const [wallexSignedSent, setWallexSignedSent] = useState("");
-  const [userSignedReceived, setUserSignedReceived] = useState("");
-  const [wallexContractSent, setWallexContractSent] = useState("");
+  const [iban, setIban] = useState(initialAccount?.iban || "");
+  const [accountNumber, setAccountNumber] = useState(initialAccount?.accountNumber || "");
+  const [bankName, setBankName] = useState(initialAccount?.bankName || "بانک ملی ایران");
+  const [wallexSignedSent, setWallexSignedSent] = useState(initialAccount?.expertSignatureEmailSentDate || "");
+  const [userSignedReceived, setUserSignedReceived] = useState(initialAccount?.userSignedEmailReceivedDate || "");
+  const [wallexContractSent, setWallexContractSent] = useState(initialAccount?.wallexSignedContractSentDate || "");
 
   // Call Logs
-  const [callLogs, setCallLogs] = useState<CallLog[]>([]);
-  const [newCallDate, setNewCallDate] = useState("1405/03/04");
-  const [newCallExpert, setNewCallExpert] = useState(experts[0] || "آیگین صدیق");
+  const [callLogs, setCallLogs] = useState<CallLog[]>(() => (initialAccount?.callLogs ? [...initialAccount.callLogs] : []));
+  const [newCallDate, setNewCallDate] = useState(() => getTodayShamsiString() || "1405/03/04");
+  const [newCallExpert, setNewCallExpert] = useState(defaultExp);
   const [newCallStatus, setNewCallStatus] = useState(CALL_STATUSES[0]);
   const [newCallOutcome, setNewCallOutcome] = useState(CALL_OUTCOMES[0]);
   const [newCallInterval, setNewCallInterval] = useState("");
-
-  // Auto-fill from initialAccount when opened
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const today = getTodayShamsiString() || "1405/03/04";
-    const nowTime = getCurrentTimeString();
-    setValidationError("");
-    setValidationSeverity("error");
-    setShowFieldErrors(false);
-    setActiveTab(1);
-    setHasManualRejectionDate(false);
-    setHasManualRejectionTime(false);
-
-    if (initialAccount) {
-      setId(initialAccount.id || "");
-      setCompanyName(initialAccount.companyName || "");
-      setSubscriptionType(initialAccount.subscriptionType || "standard");
-      setCompanyType(initialAccount.companyType || "");
-      setNationalId(initialAccount.nationalId || "");
-      setRegistrationNumber(initialAccount.registrationNumber || "");
-      setEconomicCode(initialAccount.economicCode || "");
-      setAdminName(initialAccount.adminName || "");
-      setRegistrationDate(initialAccount.registrationDate || initialAccount.companyPhone || "");
-      setCompanyPhone(initialAccount.companyPhone || "");
-      setCompanyAddress(initialAccount.companyAddress || "");
-      setPostalCode(initialAccount.postalCode || "");
-      const initialExp = (currentUser?.fullName?.trim()) || initialAccount.expert || experts[0] || "آیگین صدیق";
-      setExpert(initialExp);
-      setNewCallExpert(currentUser?.fullName?.trim() || initialExp);
-      setProwal(initialAccount.prowal || "");
-      setDate(initialAccount.date || today);
-      setLastStatus(initialAccount.lastStatus || STATUS_PRESETS[0]);
-      setPhase(initialAccount.phase || "initial");
-      setRejectionItems(parseRejectionItems(initialAccount.rejectionReason));
-      setNewRejectionItem("");
-      setHasAutoTimestampTrigger(!initialAccount.rejectionUpdatedAt);
-      if (initialAccount.rejectionUpdatedAt) {
-        const parts = initialAccount.rejectionUpdatedAt.split(" - ");
-        setRejectionDate(parts[0] || today);
-        setRejectionTime(parts[1] || nowTime);
-      } else {
-        setRejectionDate(today);
-        setRejectionTime(nowTime);
-      }
-      setProfileUrl(initialAccount.profileUrl || "");
-      setSigners(initialAccount.signers || "");
-      if (initialAccount.signatories && initialAccount.signatories.length > 0) {
-        setSignatories(initialAccount.signatories);
-      } else if (initialAccount.signers) {
-        setSignatories(parseExistingSigners(initialAccount.signers));
-      } else {
-        setSignatories([]);
-      }
-      setSignersRules(initialAccount.signersRules || "");
-      setNewspaperNumber(initialAccount.newspaperNumber || "");
-      setGazetteVerified(!!initialAccount.gazetteVerified);
-      setHasStatute(!!initialAccount.hasStatute);
-      setHasEstablishmentAd(!!initialAccount.hasEstablishmentAd);
-      setHasBoardChanges(!!initialAccount.hasBoardChanges);
-      setIban(initialAccount.iban || "");
-      setAccountNumber(initialAccount.accountNumber || "");
-      setBankName(initialAccount.bankName || "بانک ملی ایران");
-      setWallexSignedSent(initialAccount.expertSignatureEmailSentDate || "");
-      setUserSignedReceived(initialAccount.userSignedEmailReceivedDate || "");
-      setWallexContractSent(initialAccount.wallexSignedContractSentDate || "");
-      setCallLogs(initialAccount.callLogs ? [...initialAccount.callLogs] : []);
-      setChangesGazetteFile(initialAccount.changesGazetteFile || null);
-      setIntroLetterFile(initialAccount.introLetterFile || null);
-    } else {
-      // Create new clean account
-      const randomUid = Math.floor(100000000 + Math.random() * 900000000).toString();
-      const defaultExp = (currentUser?.fullName?.trim()) || experts[0] || "آیگین صدیق";
-      setId(randomUid);
-      setCompanyName("");
-      setSubscriptionType("standard");
-      setCompanyType("");
-      setNationalId("");
-      setRegistrationNumber("");
-      setEconomicCode("");
-      setAdminName("");
-      setRegistrationDate("");
-      setCompanyPhone("");
-      setCompanyAddress("");
-      setPostalCode("");
-      setExpert(defaultExp);
-      setNewCallExpert(defaultExp);
-      setProwal("");
-      setDate(today);
-      setLastStatus(STATUS_PRESETS[0]);
-      setPhase("initial");
-      setRejectionItems([]);
-      setNewRejectionItem("");
-      setHasAutoTimestampTrigger(true);
-      setRejectionDate(today);
-      setRejectionTime(nowTime);
-      setProfileUrl("");
-      setSigners("");
-      setSignatories([]);
-      setSignersRules("");
-      setNewspaperNumber("");
-      setGazetteVerified(false);
-      setHasStatute(false);
-      setHasEstablishmentAd(false);
-      setHasBoardChanges(false);
-      setIban("");
-      setAccountNumber("");
-      setBankName("بانک ملی ایران");
-      setWallexSignedSent("");
-      setUserSignedReceived("");
-      setWallexContractSent("");
-      setCallLogs([]);
-      setChangesGazetteFile(null);
-      setIntroLetterFile(null);
-    }
-
-    setNewSignerName("");
-    setNewSignerNationalId("");
-    setNewSignerRole(SIGNATORY_ROLES[0]);
-    setSignerInputError("");
-    setNewCallDate(today);
-  }, [isOpen, initialAccount, experts, currentUser]);
 
   // Keep rejection time/date automatically synced with live time unless manually overridden
   useEffect(() => {
@@ -405,7 +319,6 @@ export default function LegalRegistrationModal({
         setRejectionDate(getTodayShamsiString() || "1405/03/04");
       }
     };
-    syncCurrentDateTime();
     const timer = setInterval(syncCurrentDateTime, 15000);
     return () => clearInterval(timer);
   }, [isOpen, hasAutoTimestampTrigger, hasManualRejectionTime, hasManualRejectionDate]);
@@ -472,7 +385,7 @@ export default function LegalRegistrationModal({
       return;
     }
     const newMember: SignatoryMember = {
-      id: `sig_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: createSignatoryId(),
       fullName: newSignerName.trim(),
       nationalId: cleanNatId,
       role: newSignerRole.trim() || "صاحب امضا",
@@ -616,7 +529,7 @@ export default function LegalRegistrationModal({
     const finalExpert = (currentUser?.fullName?.trim()) || expert.trim() || "آیگین صدیق";
     const today = getTodayShamsiString() || "1405/03/04";
 
-    const finalId = matchedExistingAccount ? matchedExistingAccount.id : (id || Math.floor(100000000 + Math.random() * 900000000).toString());
+    const finalId = matchedExistingAccount ? matchedExistingAccount.id : (id || generateRandomUid());
 
     const combinedRejectionItems = [
       ...rejectionItems,
@@ -665,8 +578,6 @@ export default function LegalRegistrationModal({
       economicCode: economicCode.trim(),
       newspaperNumber: newspaperNumber.trim(),
       gazetteVerified,
-      hasStatute,
-      hasEstablishmentAd,
       expertSignatureEmailSentDate: wallexSignedSent.trim(),
       userSignedEmailReceivedDate: userSignedReceived.trim(),
       wallexSignedContractSentDate: wallexContractSent.trim(),
