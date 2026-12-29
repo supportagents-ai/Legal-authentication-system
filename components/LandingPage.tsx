@@ -15,8 +15,8 @@ export default function LandingPage({
   onLoginSuccess,
 }: LandingPageProps) {
   const isHydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
-  const [username, setUsername] = useState("a.sedigh");
-  const [password, setPassword] = useState("wallex");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -95,7 +95,7 @@ export default function LandingPage({
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="نام کاربری"
+              autoComplete="off"
               className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400 rounded-xl text-sm font-mono text-slate-900 dark:text-white focus:outline-none transition-all shadow-xs"
               dir="ltr"
               autoFocus
@@ -112,7 +112,7 @@ export default function LandingPage({
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="رمز عبور"
+                autoComplete="new-password"
                 className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400 rounded-xl text-sm font-mono text-slate-900 dark:text-white focus:outline-none transition-all shadow-xs"
                 dir="ltr"
               />
