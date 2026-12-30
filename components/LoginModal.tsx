@@ -80,8 +80,8 @@ export default function LoginModal({
 
     setIsLoading(true);
 
-    setTimeout(() => {
-      const result = authenticateUser(username, password);
+    void (async () => {
+      const result = await authenticateUser(username, password);
       setIsLoading(false);
 
       if (!result.success || !result.user) {
@@ -100,7 +100,7 @@ export default function LoginModal({
       }
 
       onLoginSuccess(result.user, destination);
-    }, 350);
+    })();
   };
 
   const handleQuickFill = (u: string, p: string) => {

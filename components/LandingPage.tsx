@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { Eye, EyeOff } from "lucide-react";
-import { AuthUser, authenticateUser, saveCurrentUser } from "@/lib/auth";
+import { AuthUser, authenticateUser } from "@/lib/auth";
 
 interface LandingPageProps {
   onLoginSuccess: (user: AuthUser) => void;
@@ -21,15 +21,20 @@ export default function LandingPage({
   const [loginError, setLoginError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const performLogin = () => {
+  const handleLoginSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     if (isLoading) return;
     setLoginError("");
 
-    if (!username.trim()) {
+    const formData = new FormData(e.currentTarget);
+    const submittedUsername = String(formData.get("username") ?? username);
+    const submittedPassword = String(formData.get("password") ?? password);
+
+    if (!submittedUsername.trim()) {
       setLoginError("لطفاً نام کاربری را وارد نمایید.");
       return;
     }
-    if (!password) {
+    if (!submittedPassword) {
       setLoginError("لطفاً رمز عبور را وارد نمایید.");
       return;
     }
@@ -37,25 +42,19 @@ export default function LandingPage({
     setIsLoading(true);
 
     try {
-      const result = authenticateUser(username, password);
+      const result = await authenticateUser(submittedUsername, submittedPassword);
       if (!result.success || !result.user) {
         setIsLoading(false);
         setLoginError(result.error || "نام کاربری یا رمز عبور اشتباه است.");
         return;
       }
 
-      saveCurrentUser(result.user);
       setIsLoading(false);
       onLoginSuccess(result.user);
     } catch {
       setIsLoading(false);
       setLoginError("خطایی در فرآیند ورود رخ داد. لطفاً مجدداً تلاش کنید.");
     }
-  };
-
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    performLogin();
   };
 
   return (
@@ -79,7 +78,7 @@ export default function LandingPage({
         </div>
 
         {/* فرم وارد کردن نام کاربری و رمز عبور */}
-        <form onSubmit={handleLoginSubmit} className="space-y-4">
+        <form onSubmit={handleLoginSubmit} method="post" action="#" className="space-y-4">
           {loginError && (
             <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-semibold text-center">
               {loginError}
@@ -88,27 +87,30 @@ export default function LandingPage({
 
           {/* نام کاربری */}
           <div className="space-y-1.5 text-right">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            <label htmlFor="login-username" className="text-xs font-bold text-slate-700 dark:text-slate-300">
               نام کاربری
             </label>
             <input
+              id="login-username"
+              name="username"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="off"
               className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400 rounded-xl text-sm font-mono text-slate-900 dark:text-white focus:outline-none transition-all shadow-xs"
               dir="ltr"
-              autoFocus
             />
           </div>
 
           {/* رمز عبور */}
           <div className="space-y-1.5 text-right">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            <label htmlFor="login-password" className="text-xs font-bold text-slate-700 dark:text-slate-300">
               رمز عبور
             </label>
             <div className="relative">
               <input
+                id="login-password"
+                name="password"
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -130,9 +132,9 @@ export default function LandingPage({
           {/* دکمه ورود */}
           <div className="pt-2">
             <button
-              type="submit"
-              onClick={performLogin}
+              type={isHydrated ? "submit" : "button"}
               disabled={isLoading}
+              aria-busy={!isHydrated || isLoading}
               className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-black rounded-xl text-sm flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-70"
             >
               {isLoading ? (

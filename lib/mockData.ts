@@ -1,4 +1,3 @@
-import { RAW_WALLEX_CSV } from "./rawCsv";
 import { normalizePersianSearchText } from "./utils";
 
 export interface CallLog {
@@ -68,25 +67,6 @@ export interface UploadedDocument {
   uploadDate: string;
 }
 
-export function parseCsvLine(line: string): string[] {
-  const result: string[] = [];
-  let current = '';
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (char === '"') {
-      inQuotes = !inQuotes;
-    } else if (char === ',' && !inQuotes) {
-      result.push(current);
-      current = '';
-    } else {
-      current += char;
-    }
-  }
-  result.push(current);
-  return result;
-}
-
 export function normalizeSolarDate(dateStr: string): string {
   if (!dateStr) return "";
   const cleaned = dateStr.trim().replace(/[\.\-]/g, "/");
@@ -96,143 +76,6 @@ export function normalizeSolarDate(dateStr: string): string {
   const m = parts[1].padStart(2, "0");
   const d = parts[2].padStart(2, "0");
   return `${y}/${m}/${d}`;
-}
-
-export function parseWallexCsv(): LegalAccount[] {
-  const lines = RAW_WALLEX_CSV.trim().split("\n");
-  if (lines.length <= 1) return [];
-
-  const accounts: LegalAccount[] = [];
-  const seenIds = new Map<string, number>();
-
-  // skip header
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-
-    const row = parseCsvLine(line);
-    const date = normalizeSolarDate(row[0] || "");
-    const expert = row[1]?.trim() || "آیگین";
-    const lastStatus = row[2]?.trim() || "در انتظار تکمیل توسط کاربر";
-    const profileUrl = row[3]?.trim() || "";
-    const adminName = row[4]?.trim() || "";
-    const companyName = row[5]?.trim() || "";
-    const signers = row[6]?.trim() || "";
-    const rejectionReason = row[7]?.trim() || "";
-    const prowal = row[8]?.trim() || "";
-    const expertSignatureEmailSentDate = normalizeSolarDate(row[9] || "");
-    const userSignedEmailReceivedDate = normalizeSolarDate(row[10] || "");
-    const wallexSignedContractSentDate = normalizeSolarDate(row[11] || "");
-
-    const callLogs: CallLog[] = [];
-    for (let j = 12; j < row.length; j += 5) {
-      const logDateRaw = row[j];
-      const logExpertRaw = row[j + 1];
-      const logStatusRaw = row[j + 2];
-      const logResultRaw = row[j + 3];
-      const logRecallRaw = row[j + 4];
-
-      if (logDateRaw || logStatusRaw || logResultRaw) {
-        callLogs.push({
-          date: normalizeSolarDate(logDateRaw || ""),
-          expert: logExpertRaw?.trim() || "",
-          status: logStatusRaw?.trim() || "",
-          result: logResultRaw?.trim() || "",
-          recallInterval: logRecallRaw?.trim() || ""
-        });
-      }
-    }
-
-    // Skip helper row if it has nothing meaningful
-    if (!companyName && !adminName && !profileUrl && !lastStatus) {
-      continue;
-    }
-
-    // Compute deterministic hash for fallback IDs and sample timestamps
-    let hash = 0;
-    const hashSeed = companyName || adminName || profileUrl || "user";
-    for (let k = 0; k < hashSeed.length; k++) {
-      hash = (hash << 5) - hash + hashSeed.charCodeAt(k);
-      hash |= 0;
-    }
-
-    // Determine ID from URL: e.g. https://admin.wallex.ir/user/1247401530/legal-verification -> 1247401530
-    let id = "";
-    const match = profileUrl.match(/\/user\/(\d+)/);
-    if (match) {
-      id = match[1];
-    } else if (prowal && /^\d+$/.test(prowal)) {
-      id = prowal;
-    } else {
-      // Generate stable numeric ID fallback based on company name
-      id = Math.abs(hash).toString();
-    }
-
-    // Resolve duplicates safely so every record has an absolutely unique react key
-    if (seenIds.has(id)) {
-      const count = seenIds.get(id)! + 1;
-      seenIds.set(id, count);
-      id = `${id}_${count}`;
-    } else {
-      seenIds.set(id, 1);
-    }
-
-    // Classify progress phases intelligently (سفید: اطلاعات اولیه، آبی: نزدیک تایید، سبز: تایید نهایی)
-    let phase: StatusPhase = "initial";
-    const statusLower = lastStatus.toLowerCase();
-    
-    if (
-      statusLower.includes("تایید نهایی") || 
-      statusLower.includes("سطح 2") || 
-      statusLower.includes("سطح۲") || 
-      statusLower.includes("اسدی") || 
-      wallexSignedContractSentDate || 
-      userSignedEmailReceivedDate
-    ) {
-      phase = "approved";
-    } else if (
-      statusLower.includes("ارسال ایمیل") || 
-      statusLower.includes("ارسال قرارداد") || 
-      statusLower.includes("پیگیری")
-    ) {
-      phase = "processing";
-    }
-
-    // Deterministic 11-digit corporate national ID (شناسه ملی ۱۱ رقمی اشخاص حقوقی)
-    const rawDigits = id.replace(/\D/g, "");
-    const nationalId = rawDigits.length >= 7 
-      ? `1400${rawDigits.slice(-7)}` 
-      : `1010${String(Math.abs(hash) % 9000000 + 1000000).padStart(7, "0")}`;
-
-    const sampleHours = ["09:15", "10:30", "11:45", "13:20", "14:10", "15:40", "16:25", "17:05"];
-    const rejectionHour = sampleHours[Math.abs(hash) % sampleHours.length];
-    const rejectionUpdatedAt = rejectionReason ? `${date} - ${rejectionHour}` : undefined;
-
-    accounts.push({
-      id,
-      nationalId,
-      date,
-      expert,
-      lastUpdatedBy: expert,
-      lastUpdatedAt: date,
-      lastStatus,
-      phase,
-      profileUrl,
-      adminName,
-      companyName,
-      signers,
-      rejectionReason,
-      rejectionUpdatedAt,
-      prowal,
-      subscriptionType: (accounts.length % 3 === 0) ? "vip" : "standard",
-      expertSignatureEmailSentDate,
-      userSignedEmailReceivedDate,
-      wallexSignedContractSentDate,
-      callLogs
-    });
-  }
-
-  return consolidateLegalAccounts(accounts);
 }
 
 // Consolidation engine: guarantees that each company name is registered strictly once

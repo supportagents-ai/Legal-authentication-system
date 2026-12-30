@@ -20,6 +20,15 @@ try {
       fs.mkdirSync(standalonePublic, { recursive: true });
       fs.cpSync(publicDir, standalonePublic, { recursive: true });
     }
+    const dataSrc = path.join(rootDir, 'data', 'wallex_legal.sqlite');
+    if (fs.existsSync(dataSrc)) {
+      const standaloneDataDir = path.join(standaloneDir, 'data');
+      const standaloneDb = path.join(standaloneDataDir, 'wallex_legal.sqlite');
+      if (!fs.existsSync(standaloneDb)) {
+        fs.mkdirSync(standaloneDataDir, { recursive: true });
+        fs.copyFileSync(dataSrc, standaloneDb);
+      }
+    }
 
     // Mirror to dist, build, out for different deployment orchestrator expectations
     ['dist', 'build', 'out'].forEach((d) => {

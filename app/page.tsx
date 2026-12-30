@@ -5,7 +5,7 @@ import Image from "next/image";
 import dynamic from "next/dynamic";
 import { LogOut, X } from "lucide-react";
 import type { LegalAccount } from "@/lib/mockData";
-import { AuthUser, getCurrentUser, logoutUser } from "@/lib/auth";
+import { AuthUser, fetchCurrentUser, getAuthHeaders, logoutUser } from "@/lib/auth";
 import LandingPage from "@/components/LandingPage";
 
 const PanelLoader = () => (
@@ -36,22 +36,96 @@ const ChangePasswordModal = dynamic(() => import("@/components/ChangePasswordMod
 
 const EXPERTS = ["آیگین صدیق", "غزل خدائی", "اسما فاضلی", "امیرعلی حقیقت"];
 
-function safePersistAccounts(storageKey: string, data: LegalAccount[]) {
+async function persistAccountsToDatabase(data: LegalAccount[]): Promise<LegalAccount[] | null> {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(data));
+    const res = await fetch("/api/accounts", {
+      method: "PUT",
+      credentials: "include",
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ accounts: data }),
+    });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    return Array.isArray(json?.accounts) ? (json.accounts as LegalAccount[]) : null;
   } catch {
-    // Fallback if uploaded base64 files exceed browser localStorage quota
-    try {
-      const compact = data.map((acc) => ({
-        ...acc,
-        changesGazetteFile: acc.changesGazetteFile ? { ...acc.changesGazetteFile, dataUrl: undefined } : acc.changesGazetteFile,
-        introLetterFile: acc.introLetterFile ? { ...acc.introLetterFile, dataUrl: undefined } : acc.introLetterFile,
-      }));
-      localStorage.setItem(storageKey, JSON.stringify(compact));
-    } catch {
-      // Ignore storage failures so UI continues functioning in-memory
-    }
+    return null;
   }
+}
+
+const LEGACY_ACCOUNT_KEYS = [
+  "wallex_legal_accounts_v5_clean",
+  "wallex_legal_accounts",
+  "wallex_legal_accounts_v4",
+  "wallex_legal_accounts_v3",
+  "wallex_legal_accounts_v2",
+  "wallex_legal_accounts_v1",
+];
+
+const LEGACY_AUTH_KEYS = [
+  "wallex_auth_users_v6_rbac",
+  "wallex_auth_current_user_v6_rbac",
+];
+
+async function migrateLegacyLocalStorageToSqlite(role: "specialist" | "management" | "support"): Promise<LegalAccount[] | null> {
+  if (typeof window === "undefined" || role === "support") return null;
+  try {
+    const collected: LegalAccount[] = [];
+    const foundAccountKeys: string[] = [];
+
+    for (const key of LEGACY_ACCOUNT_KEYS) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      foundAccountKeys.push(key);
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          collected.push(...(parsed as LegalAccount[]));
+        }
+      } catch {
+        // Ignore malformed legacy entry and still clear it after migration
+      }
+    }
+
+    let migratedAccounts: LegalAccount[] | null = null;
+    if (collected.length > 0) {
+      const res = await fetch("/api/accounts/migrate", {
+        method: "POST",
+        credentials: "include",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ accounts: collected }),
+      });
+      if (!res.ok) return null;
+      const json = await res.json().catch(() => null);
+      if (Array.isArray(json?.accounts)) {
+        migratedAccounts = json.accounts as LegalAccount[];
+      }
+    }
+
+    // Clear legacy account & auth keys from browser localStorage once migration succeeded
+    for (const key of [...foundAccountKeys, ...LEGACY_AUTH_KEYS]) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    return migratedAccounts;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchAccountsFromDatabase(): Promise<LegalAccount[]> {
+  const res = await fetch("/api/accounts", {
+    method: "GET",
+    credentials: "include",
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  const json = await res.json().catch(() => null);
+  return Array.isArray(json?.accounts) ? (json.accounts as LegalAccount[]) : [];
 }
 
 function isValidRole(role: unknown): role is "specialist" | "management" | "support" {
@@ -70,6 +144,21 @@ export default function Home() {
   const [isQuickRegistrationOpen, setIsQuickRegistrationOpen] = useState(false);
   const mockDataRef = useRef<typeof import("@/lib/mockData") | null>(null);
 
+  const loadAccountsFromSqlite = async (
+    role: "specialist" | "management" | "support",
+    isCancelled?: () => boolean
+  ) => {
+    const migrated = await migrateLegacyLocalStorageToSqlite(role);
+    const [dbAccounts, mockData] = await Promise.all([
+      migrated ? Promise.resolve(migrated) : fetchAccountsFromDatabase(),
+      mockDataRef.current ? Promise.resolve(mockDataRef.current) : import("@/lib/mockData"),
+    ]);
+    mockDataRef.current = mockData;
+    if (!isCancelled?.()) {
+      setAccounts(mockData.consolidateLegalAccounts(dbAccounts));
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
 
@@ -85,79 +174,21 @@ export default function Home() {
       // Ignore storage errors
     }
 
-    // 2. Restore auth session & corporate accounts asynchronously without blocking initial paint
-    Promise.resolve().then(async () => {
+    // 2. Restore authenticated session & load corporate accounts strictly from SQLite
+    void (async () => {
       if (cancelled) return;
 
       try {
-        const activeUser = getCurrentUser();
+        const activeUser = await fetchCurrentUser();
         if (!cancelled && activeUser && isValidRole(activeUser.role)) {
           setCurrentUser(activeUser);
           setCurrentRole(activeUser.role);
+          await loadAccountsFromSqlite(activeUser.role, () => cancelled);
         }
-      } catch {
-        // Keep landing role if auth lookup fails
-      }
-
-      try {
-        const mockData = await import("@/lib/mockData");
-        mockDataRef.current = mockData;
-        if (cancelled) return;
-
-        const storageKey = "wallex_legal_accounts_v5_clean";
-        let loadedAccounts: LegalAccount[] = [];
-        try {
-          const stored = localStorage.getItem(storageKey);
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              loadedAccounts = parsed;
-            }
-          }
-        } catch {
-          loadedAccounts = [];
-        }
-
-        if (loadedAccounts.length === 0) {
-          const priorKeys = [
-            "wallex_legal_accounts",
-            "wallex_legal_accounts_v4",
-            "wallex_legal_accounts_v3",
-            "wallex_legal_accounts_v2",
-            "wallex_legal_accounts_v1"
-          ];
-          for (const key of priorKeys) {
-            try {
-              const raw = localStorage.getItem(key);
-              if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                  loadedAccounts = parsed;
-                  break;
-                }
-              }
-            } catch {
-              // continue
-            }
-          }
-        }
-
-        if (loadedAccounts.length === 0) {
-          loadedAccounts = mockData.parseWallexCsv();
-        }
-
-        let uniqueAccounts = mockData.consolidateLegalAccounts(loadedAccounts);
-        if (uniqueAccounts.length === 0) {
-          uniqueAccounts = mockData.parseWallexCsv();
-        }
-        if (!cancelled) {
-          setAccounts(uniqueAccounts);
-        }
-        safePersistAccounts(storageKey, uniqueAccounts);
       } catch (err) {
-        console.error("Failed to initialize accounts:", err);
+        console.error("Failed to initialize session/database:", err);
       }
-    });
+    })();
 
     return () => {
       cancelled = true;
@@ -168,18 +199,22 @@ export default function Home() {
     const mod = mockDataRef.current;
     const consolidated = mod ? mod.consolidateLegalAccounts(updatedList) : updatedList;
     setAccounts(consolidated);
-    safePersistAccounts("wallex_legal_accounts_v5_clean", consolidated);
+    void persistAccountsToDatabase(consolidated).then((saved) => {
+      if (saved && saved.length >= 0) {
+        setAccounts(saved);
+      }
+    });
   };
 
   // Direct login without intermediate role selection screen:
-  // Role is automatically determined by credentials!
+  // Role is automatically determined by credentials verified against SQLite!
   const handleLoginSuccess = (user: AuthUser) => {
     setCurrentUser(user);
-    if (isValidRole(user.role)) {
-      setCurrentRole(user.role);
-    } else {
-      setCurrentRole("specialist");
-    }
+    const resolvedRole = isValidRole(user.role) ? user.role : "specialist";
+    setCurrentRole(resolvedRole);
+    void loadAccountsFromSqlite(resolvedRole).catch((err) => {
+      console.error("Failed to load accounts from SQLite:", err);
+    });
   };
 
   // Logout Confirmation Modal State
@@ -191,8 +226,9 @@ export default function Home() {
 
   const handleConfirmLogout = () => {
     setIsLogoutModalOpen(false);
-    logoutUser();
+    void logoutUser();
     setCurrentUser(null);
+    setAccounts([]);
     setCurrentRole("landing");
   };
 

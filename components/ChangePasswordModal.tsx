@@ -75,8 +75,8 @@ export default function ChangePasswordModal({
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      const result = changeUserPassword(currentUser.username, currentPassword, newPassword);
+    void (async () => {
+      const result = await changeUserPassword(currentUser.username, currentPassword, newPassword);
       setIsSubmitting(false);
 
       if (!result.success) {
@@ -85,9 +85,8 @@ export default function ChangePasswordModal({
       }
 
       setSuccess(true);
-      const updatedUser: AuthUser = {
+      const updatedUser: AuthUser = result.user ?? {
         ...currentUser,
-        password: newPassword,
         mustChangePassword: false,
         lastPasswordChange: new Date().toLocaleDateString("fa-IR"),
       };
@@ -100,7 +99,7 @@ export default function ChangePasswordModal({
         handleReset();
         onClose();
       }, 1400);
-    }, 300);
+    })();
   };
 
   const handleReset = () => {
@@ -175,7 +174,6 @@ export default function ChangePasswordModal({
                   placeholder="رمز عبور فعلی"
                   className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-400 rounded-xl text-sm font-mono text-slate-900 dark:text-white focus:outline-none transition-all shadow-xs"
                   dir="ltr"
-                  autoFocus
                 />
                 <button
                   type="button"

@@ -6,6 +6,14 @@ const nextConfig: NextConfig = {
   output: process.env.NODE_ENV === 'production' ? 'standalone' : undefined,
   outputFileTracingRoot: path.resolve(__dirname),
   reactStrictMode: true,
+  allowedDevOrigins: [
+    'ais-dev-qfrz3lbvazssjhpdvicwng-318587607109.europe-west1.run.app',
+    'ais-pre-qfrz3lbvazssjhpdvicwng-318587607109.europe-west1.run.app',
+    '**.run.app',
+    'aistudio.google.com',
+    '**.google.com',
+  ],
+  serverExternalPackages: ['node:sqlite'],
   turbopack: {},
   typescript: {
     ignoreBuildErrors: true,
